@@ -409,3 +409,92 @@ Statuses: **`[Open]`**, **`[Partially Fixed]`**, **`[Fixed]`**.
 - **`[Fixed]`** `Grimm11D.read_measurements()` resetting stale `"OK"` status on silent scans (`grimm_11d.py`).
 - **`[Fixed]`** `TcpConnectionStrategy.read()` raising `ConnectionError` on EOF (eliminating 100% CPU spin) and socket `settimeout(5.0)`.
 - **`[Fixed]`** `_GnssTime` using `time.monotonic()` instead of wall-clock `time.time()`.
+
+
+---
+
+## Code Review Round 3 (2026-11-30 — `main` `affe393` / `mda-server` `9422d41`)
+
+Focused review of the newly added 4-digit PIN lock, High Concentration Alerts & Peak/Hotspot Markers, multi-phone real-time sync, live map catch-up, and `mock_measurements.py` CLI.
+
+### Summary of Open Findings (Round 3)
+
+| Area | Critical | High | Medium | Low |
+|---|---:|---:|---:|---:|
+| Backend & Auth (`app.py`, `mdau_server.service`, mocks) | 0 (2 Fixed) | 0 (6 Fixed) | 2 (3 Fixed) | 3 |
+| Dashboard UI (`templates/campaigns.html`) | 0 | 0 (9 Fixed) | 0 (7 Fixed) | 2 |
+| Map Frontend (`index.html`, `index.ts`, `gas-measurement-plotter.ts`, `measurement-plotter.ts`) | 0 | 0 (5 Fixed) | 0 (4 Fixed) | 0 (1 Fixed) |
+
+### Critical (Round 3)
+
+- **R3-C1. `[Fixed]` `[Critical]` Unthrottled 4-Digit PIN Brute-Force + Default `"1234"` + LAN RCE**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L138-L140), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L909-L917), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L1005-L1050), [mdau_server.service](file:///home/luka/Code/EnvBike/mda-server/mdau_server.service#L6-L11)
+  - **Status**: Fixed — Added per-IP sliding-window failed-attempt rate limiting (`5` failures / `300s` -> `60s` lockout returning `429` + `Retry-After`) in `POST /api/auth/unlock`, plus `isinstance(payload, dict)` (`400`) validation on `/api/auth/unlock` and `/api/auth/pin`. Note: `MDA_ENABLE_TERMINAL=1` remains enabled in `mdau_server.service` by user preference for LAN diagnostics.
+
+- **R3-C2. `[Fixed]` `[Critical]` Unauthenticated SSRF & Disk Write/Deletion on `/api/map-tiles/*`**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L245-L252), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L1290-L1526)
+  - **Status**: Fixed — Gated `POST /api/map-tiles/cache`, `POST /api/map-tiles/cache/cancel`, and `POST /api/map-tiles/clear` with `_require_admin_pin()`, and rejected `bool` inputs on `cache_bbox`/`cache_zooms`.
+
+### High (Round 3)
+
+#### Backend & Auth
+- **R3-H1. `[Fixed]` `[High]` Non-Atomic `save_settings()` Race Can Silently Reset PIN to `"1234"`**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L255-L308), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L924-L936), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L1056-L1176)
+  - **Status**: Fixed — Added `_settings_lock = threading.RLock()` around `load_settings()`, `save_settings()`, `api_post_settings()`, and `api_auth_change_pin()`; `save_settings()` now writes atomically via `NamedTemporaryFile` + `chmod(0o600)` + `fsync()` + `os.replace()`.
+- **R3-H2. `[Fixed]` `[High]` World-Readable `.flask_secret` (`0644`) & Plaintext PIN in `settings.json` (`0644`)**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L306-L308), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L361-L380)
+  - **Status**: Fixed — `.flask_secret` is created atomically (`os.open(..., O_CREAT | O_EXCL, 0o600)`), `MDA_SECRET_KEY` enforces `len >= 32`, and `settings.json` stores salted PBKDF2-SHA256 `security.pin_hash` (`0o600`) with automatic migration from legacy plaintext `security.pin`.
+- **R3-H3. `[Fixed]` `[High]` Non-Revocable Stateless Sessions, No TTL, & Missing Cookie/CSRF Hardening**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L383-L388), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L900-L936)
+  - **Status**: Fixed — Added `SESSION_COOKIE_SAMESITE = "Lax"`, `HTTPONLY = True`, `security.pin_epoch` + `unlocked_at` (`7200s` TTL) validated in `_require_admin_pin()`, and required valid `current_pin` (`403` on mismatch) in `POST /api/auth/pin`.
+- **R3-H4. `[Fixed]` `[High]` `GET /measurement/log` Bypasses PIN Lock on Diagnostic Logs**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L502-L508)
+  - **Status**: Fixed — Gated `GET /measurement/log` with `@_admin_pin_required`.
+- **R3-H5. `[Fixed]` `[High]` Permanent `sse_semaphore` Leak / DoS on `HEAD /api/live/stream`**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L401), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L852-L898)
+  - **Status**: Fixed — Short-circuited `HEAD` requests before `sse_semaphore.acquire()` and registered `resp.call_on_close(release_once)` alongside generator `finally:`.
+- **R3-H6. `[Fixed]` `[High]` State-Mutating Campaign/Recording Endpoints via `GET`**
+  - **Files**: [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py#L1746-L1761), [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html), [mock_measurements.py](file:///home/luka/Code/EnvBike/mda-server/mock_measurements.py)
+  - **Status**: Fixed — Converted `/campaign/delete/<int:campaign_id>` and `/enable-measurements/<int:enable>` to `@app.post(...)` and updated `campaigns.html` (`<form method="post">`) and `mock_measurements.py` (`requests.post`).
+
+#### Dashboard UI (`campaigns.html`)
+- **R3-H7. `[Fixed]` `[High]` Missing `401` Handling in `#shell-form`, `#map-settings-form`, and `#alert-settings-form`**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)
+  - **Status**: Fixed — Handled `401` across all 3 forms and `pollDiagnostics()`, replaced `var(--danger)` with `var(--red)`, styled password/number inputs, added `#set-current-pin`, and cleaned up lock/reset state.
+- **R3-H8. `[Fixed]` `[High]` Stale `alertStreaks` / `alertStartTimes` / `lastAlertDt` After Settings Changes or Resets**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)
+  - **Status**: Fixed — Added `resetAlertState()` invoked when `ACTIVE_ALERTS` changes, cleared `lastAlertDt[sp]` on reset branches, and enforced inter-reading continuity caps in duration mode.
+- **R3-H9. `[Fixed]` `[High]` Per-Species Toggle Coupled to Blank Threshold in `populateSettingsForm()`**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)
+  - **Status**: Fixed — Computed `isOn` from `spEnabled[sp] !== false` only and added pre-submit validation requiring positive limits on enabled species.
+- **R3-H10. `[Fixed]` `[High]` `#live-alert-banner` Hidden on Other Tabs & Narrow Shrink-to-Fit Width on Mobile**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)
+  - **Status**: Fixed — Moved `#live-alert-banner` directly under `.container`, added `width: max-content; border-radius: 14px;`, and switched to per-species `snoozedAlertSpecies` (`Set`).
+- **R3-H11. `[Fixed]` `[High]` False GPS Warning When `GPS` Is Disabled in `devices.json`**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)
+  - **Status**: Fixed — Guarded `#no-gps-warning` and the `#start-campaign-form` confirmation check with `GPS_ENABLED`.
+- **R3-H12. `[Fixed]` `[High]` Multi-Phone Sync Races: Initial Page-Load Window, In-Flight Drop, and Unsaved Settings Wipe**
+  - **Files**: [campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py)
+  - **Status**: Fixed — Initialized `knownCampaignsVersion` & `knownSettingsVersion` from `GET /campaign`, added `campaignSyncPending` retry in `refreshCampaignSections()`, separated dirty tracking (`mapSettingsDirty`/`alertSettingsDirty`), and refreshed `/api/offline-maps` alongside `/api/settings`.
+
+#### Map Frontend (`index.html`, `index.ts`, `gas-measurement-plotter.ts`, `measurement-plotter.ts`)
+- **R3-H13. `[Fixed]` `[High]` Global `alertSnoozed` / `wasAlertActive` Corrupt Alert State Across Species Switches & Historical Mode**
+  - **Files**: [index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts)
+  - **Status**: Fixed — Replaced globals with `plotterAlertState` (`Map<GasMeasurementPlotter, ...>`), branched on `isLive` first, preserved historical snooze, and cleared banners/popups on species switch.
+- **R3-H14. `[Fixed]` `[High]` Backlog Catch-Up (`data.length >= 1500` / Pre-Interpolation `limit=2000`) Stalls on Unlocated Windows & Aborts Historical Loads on Transient Errors**
+  - **Files**: [measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/measurement-plotter.ts), [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py)
+  - **Status**: Fixed — Added `X-Has-More` and `X-Next-Start` cursor headers on `GET /measurement/gas` (returning `200 []` when unlocated), updated `MeasurementPlotter` to advance past empty GPS windows, and added up to 3 historical retries on transient errors.
+- **R3-H15. `[Fixed]` `[High]` Settled Live Polls Throw `"No new data available."` and Exponentially Back Off Up to 10s**
+  - **Files**: [measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/measurement-plotter.ts)
+  - **Status**: Fixed — Handled idle `200 OK` / boundary polls cleanly at `baseInterval` (`1000ms`) without throwing or exponential backoff.
+- **R3-H16. `[Fixed]` `[High]` `autoJump` Desyncs `FocusControl` Icon and Fires During Live Backlog Catch-Up**
+  - **Files**: [index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts), [focus-control.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/focus-control.ts)
+  - **Status**: Fixed — Added `FocusControl.setActive()`, deferred `playAlertBeep()`/`autoJump` while catching up (`plotter.isCatchingUp`), and unlocked/reused a single shared `AudioContext`.
+- **R3-H17. `[Fixed]` `[High]` Duration Alert Mode Triggers Across Data Gaps / `Date.now()` Fallback; `peakMarker` Obscures `activeSectionMarker`**
+  - **Files**: [gas-measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/gas-measurement-plotter.ts), [index.html](file:///home/luka/Code/EnvBike/mda-server/templates/index.html)
+  - **Status**: Fixed — Added gap continuity checks & skipped invalid dates in duration mode, deduplicated overlapping peak/`!` markers (`syncSectionMarkers()`), added finite guards in `onBatchPlotted()`/`getColor()`, and fixed `#map-alert-banner`/`#map-alert-frame` mobile layout.
+
+### Medium & Low (Round 3 Summary)
+- **Backend**: Non-dict JSON payloads cause `500 AttributeError` in `/api/auth/unlock` & `/api/auth/pin`; `bool` accepted as `int`/`float` and `NaN`/`Inf` accepted in `cache_bbox` in `api_post_settings`; `_build_live_payload()`/`api_live_stream()` version-capture race; `campaign_map()` falls back to `default_species` when all gas devices are disabled; `mock_measurements.py` starts a campaign before validating `--track`; `campaign_map` missing `int:` route converter; Gunicorn `--threads 16` exceeds SQLAlchemy default `QueuePool` (`15`).
+- **Dashboard**: Undefined `var(--danger)` on PIN error text (should be `var(--red)`); unstyled `input[type="password"]` / `input[type="number"]`; single `liveAlertSnoozed` hides newly triggered species; `NaN` on blank count/duration inputs; false `Disconnected` during Grimm startup; dead `details[open]` guard in `refreshCampaignSections()`; residual lock/timer state on `401`.
+- **Map Frontend**: `playAlertBeep()` fails under mobile Web Audio autoplay rules (needs user-gesture-unlocked shared `AudioContext`); initial-load async race on species pill clicks + `hasFittedInitialBounds` set before `bounds.isValid()`; `onBatchPlotted()`/`getColor()`/`Slider` throw on `NaN` values or missing GPS; `#map-alert-banner` mobile overflow + `#map-alert-frame` occluded by `#control-panel` + `livemap.css` height override; unbound popups persist on species switch.
