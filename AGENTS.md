@@ -6,7 +6,7 @@ This file provides guidance for AI coding agents working in the `/home/luka/Code
 
 ## Workspace Layout
 
-The root directory is a git repository (branch `HAL`) with two git submodules (`mda-server` and `mda-publishers`), shared configuration files, and utility scripts:
+The root directory is a git repository (branch `main`) with two git submodules (`mda-server` and `mda-publishers`), shared configuration files, and utility scripts:
 
 - **`mda-publishers/`** (git submodule): Python sensor publishers that read data from gas, particulate matter (PM), wind, and GPS sensors and `POST` measurements to the local server (`http://127.0.0.1:5000/measurement/...`).
 - **`mda-server/`** (git submodule): Flask + SQLAlchemy backend and TypeScript/Leaflet/MapLibre frontend (`static/src/`) for storing, visualizing, and serving campaign measurements.
@@ -36,10 +36,11 @@ The root directory is a git repository (branch `HAL`) with two git submodules (`
    - **Legacy / `config.ini`-driven (`publish.py`)**: Reads `config.ini` and starts `GasPublisher`, `LI7810Publisher` (MQTT `:1883`), `WindPublisher`, and `GpsPublisher`.
    - All publishers inherit from `BasePublisher` (`threading.Thread`) and `POST` JSON payloads from `messages/` to `http://127.0.0.1:5000/measurement/{gas,wind,location,log}`.
 3. **Server & Frontend (`mda-server/`)**:
-   - Models live in `mda-server/models/` (`Campaign`, gas/wind/location/log models, `db` in `base_model.py`). SQLite DB (`mda-server/instance/measurements.db`) runs with `PRAGMA journal_mode=WAL` and `PRAGMA busy_timeout=5000`.
-   - `mdau_server.service` runs Gunicorn `--workers 1 --threads 8` with `MDA_ENABLE_TERMINAL=1` so in-process `live_cache` and recording state are shared across requests.
-   - Dashboard UI (`templates/campaigns.html`) includes **Campaigns**, **Live**, **Diagnostics** (`/api/logs`, `/api/terminal`), and **Settings** (`/api/settings`, `/api/offline-maps`).
-   - Map UI (`templates/index.html`, `static/src/`) uses Leaflet (`leaflet`, `leaflet-rotatedmarker`) and `maplibre-gl` (`4.7.1`) + `@maplibre/maplibre-gl-leaflet` to render online `OSM` tiles, optional PNG caches (`Local`/`LocalG`), and offline `.mbtiles` vector/raster maps (`MBTiles`/`MBTilesG` served from `static/maps/` via `/tiles/mbtiles/...`).
+   - Models live in `mda-server/models/` (`Campaign`, gas/wind/location/log models, `db` in `base_model.py`). SQLite DB (`mda-server/instance/measurements.db`) runs with `PRAGMA journal_mode=WAL`, `busy_timeout=5000`, `synchronous=NORMAL`, and `SQLALCHEMY_ENGINE_OPTIONS = {"pool_size": 16, "max_overflow": 8}`.
+   - On startup, `create_app()` closes any orphaned `end=None` campaigns at their last recorded measurement timestamp (`RECOVERED_CAMPAIGNS`).
+   - `mdau_server.service` runs Gunicorn `--workers 1 --threads 16` with `MDA_ENABLE_TERMINAL=1` so in-process `live_cache`, `state_versions`, and `sse_semaphore = 8` are shared across requests.
+   - Dashboard UI (`templates/campaigns.html`) includes **Dashboard** (live telemetry, readiness warnings, active campaign sync, `#live-alert-banner`), **Diagnostics** (`/api/logs`, `/api/logs/prune`, `/api/terminal`), and **Settings** (`/api/settings`, `/api/offline-maps`, `/api/auth/*` 4-digit PIN lock with salted PBKDF2-SHA256 `pin_hash`, `pin_epoch`, and `0o600` atomic `settings.json` writes).
+   - Map UI (`templates/index.html`, `static/src/`) uses Leaflet (`leaflet`, `leaflet-rotatedmarker`) and `maplibre-gl` (`4.7.1`) + `@maplibre/maplibre-gl-leaflet` to render online `OSM` tiles, optional PNG caches (`Local`/`LocalG`), and offline `.mbtiles` vector/raster maps (`MBTiles`/`MBTilesG` served from `static/maps/` via `/tiles/mbtiles/...`), plus cursor-paginated `/measurement/gas` (`X-Has-More`, `X-Next-Start`), `/api/measurement/at` all-species popups, and hotspot/cooldown/merge-radius alerts.
    - Supported species, ranges, units, and track color palettes (`default`, `plasma`, `turbo`) live in `mda-server/static/src/index.ts`, `gas-measurement-plotter.ts`, and `templates/index.html`.
 4. **Data Export (`mmu_downloader_core.py`)**:
    - Splits `[start, end]` into 15-minute whole-second-aligned chunks (`INITIAL_CHUNK`) and recursively halves chunks hitting `ROW_CAP = 5000` (down to `MIN_CHUNK = 10s`), deduplicating by `(datetime, type)`.

@@ -3,7 +3,7 @@
 - [ ] **Keep Screen Awake on Phones (Wake Lock)** *(Est. 1–2 hrs)*
   - Add a "Keep Screen Awake" toggle on the Dashboard and Live Map using `navigator.wakeLock.request('screen')` (with `visibilitychange` re-acquire) when in a secure context (HTTPS), plus a muted looping `<video>` fallback for plain HTTP LAN access.
 
-- [x] **Orphaned Campaign Recovery on Boot** *(Est. 1 hr)*
+- [ ] **Orphaned Campaign Recovery on Boot** *(Est. 1 hr)*
   - On server startup, detects any dangling `end=None` campaigns left open after an unexpected RPi reboot/power loss, closes them at their last recorded measurement timestamp, logs the recovery, and displays a dismissible notice on the Dashboard.
 
 - [x] **Disk Space & Retention Guard** *(Est. 1–2 hrs)*

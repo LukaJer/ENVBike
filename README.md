@@ -7,8 +7,9 @@ EnvBike is a mobile environmental monitoring system (Mobile Data Acquisition Uni
 ```text
 EnvBike/
 ├── devices.json             # Central device enable/disable, connection & interval config
+├── install.sh               # Idempotent setup script (apt, submodules, venvs, npm build)
 ├── mda-publishers/          # Sensor acquisition & HTTP publishers (git submodule)
-├── mda-server/              # Flask backend, SQLite storage & Leaflet web UI (git submodule)
+├── mda-server/              # Flask backend, SQLite storage & Leaflet/MapLibre UI (git submodule)
 ├── mmu_downloader_core.py   # Chunked data exporter with GPS timestamp matching
 ├── mmu_auto_download.py     # Automated per-campaign exporter
 ├── data_downloader_v3.py    # Manual backup exporter using mmu_downloader_core.py
@@ -30,6 +31,15 @@ All instruments are configured in [`devices.json`](devices.json) at the workspac
 ---
 
 ## Setup & Virtual Environments
+
+Quick bootstrap on a new PC or Raspberry Pi:
+
+```bash
+./install.sh            # Full install (apt, submodules, venvs, directories, webpack build)
+./install.sh --no-apt   # Skip apt-get; use existing system Python/Node
+```
+
+Or set up each component manually:
 
 ### 1. Server (`mda-server/`)
 
@@ -67,10 +77,10 @@ cd mda-server
 
 The web UI and API will be available at **`http://127.0.0.1:5000`** (or `http://<device-ip>:5000` on the local network).
 
-For production (systemd / `mdau_server.service`):
+For production (systemd / `mdau_server.service` — must use `--workers 1` so in-memory `live_cache` and SSE state are shared):
 ```bash
 cd mda-server
-./venv/bin/gunicorn --workers 2 --bind 0.0.0.0:5000 'app:create_app()'
+./venv/bin/gunicorn --workers 1 --threads 16 --bind 0.0.0.0:5000 'app:create_app()'
 ```
 
 ### Start the Publishers (Real Hardware)
@@ -92,7 +102,15 @@ In a second terminal (while `app.py` is running):
 ```bash
 cd mda-server
 ./venv/bin/python mock_measurements.py
+# Optional: automatically start a campaign and pick a GPX track
+./venv/bin/python mock_measurements.py --campaign "Munich Loop Test" --track "Munich Extended Loop"
 ```
+
+### Web UI & Security
+
+- **Tabs**: **Dashboard** (campaigns + live telemetry), **Diagnostics** (logs, disk/DB usage, log pruning, web terminal), and **Settings** (map layer, palette, offline `.mbtiles`, concentration alerts, 4-digit PIN).
+- **4-Digit PIN**: Diagnostics and Settings are protected by a 4-digit PIN (default `1234`, or set `MDA_ADMIN_PIN`; update anytime in Settings).
+- **Multi-Phone Sync**: Active campaigns, recording pause/resume, and alert settings sync automatically across connected phones via SSE (`/api/live/stream`).
 
 ---
 
