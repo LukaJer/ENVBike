@@ -4,10 +4,10 @@
   - Edit `devices.json` settings directly from the Settings tab (enable/disable devices, ports/IPs, intervals, stale/offline thresholds).
   - Add dedicated controls to restart the publisher and server processes from the UI *(web terminal already implemented in Diagnostics)*.
 
-- [ ] **High Concentration Alerts & Peak/Hotspot Markers** *(Est. 3–4 hrs)*
-  - Add threshold configuration in the Settings tab (per-species limit, enable/disable toggle, trigger duration / consecutive count).
-  - Flash the instrument card/box (or whole UI) when an alert is active, and display the alert on the map view as well.
-  - Show peak/hotspot and threshold-exceedance markers for the selected species on `/map/<id>` with a "Jump to Peak" button.
+- [x] **High Concentration Alerts & Peak/Hotspot Markers** *(Est. 3–4 hrs)*
+  - Added threshold configuration in the Settings tab (`settings.json` + `/api/settings`: per-species enable toggles and limits, global toggle, count or duration trigger mode, and live map alert actions).
+  - Flashes instrument cards and exceeded species channels + `#live-alert-banner` on the Dashboard, and displays a snoozable `#map-alert-banner`, pulsing `#map-alert-frame`, and optional 3× audio beep / auto-jump on `/map/<id>`.
+  - Highlights above-threshold track sections with a crimson outer halo, places one `!` marker per triggered section, and shows a `★` peak marker (`2` decimal places, `HH:MM`) for the selected species on `/map/<id>`.
 
 - [x] **Auto-Fit Map to Finished Campaign Route**
   - When viewing a finished campaign on `/map/<id>`, automatically fit the map bounds (`map.fitBounds(...)`) to the recorded route instead of centering on the default coordinates.

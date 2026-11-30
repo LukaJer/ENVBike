@@ -8,6 +8,7 @@ Running summary of implemented features, bug fixes, and architectural changes ac
 - **Live Instrument Dashboard & `devices.json` Integration**:
   - Replaced legacy campaign listing with a tabbed dashboard ([campaigns.html](file:///home/luka/Code/EnvBike/mda-server/templates/campaigns.html)) featuring **Campaigns**, **Live**, **Diagnostics**, and **Settings** tabs.
   - Added `/api/live` (`live_cache` + DB fallback) with per-instrument status badges (`OK`, `Warming up`, `Reference zero`, `ERROR`, `Disconnected`), automatic hiding of stale values when status is not `OK`, and an `#instruments-warning` banner + submit confirmation when starting a campaign with disconnected or warming-up instruments.
+  - Added **High Concentration Alerts** (`alerts` config in `settings.json` + `/api/settings` + Settings tab form): per-species enable toggles and limits, count or duration trigger modes, configurable live map actions (`show_banner`, `flash_border`, `jump_to_peak`, `play_sound` with 3× beep), and flashing instrument cards/species channels + `#live-alert-banner`.
 - **Diagnostics Tab**:
   - Added live log viewer (`/api/logs`) with source filtering, error-only toggle, and DB size indicator.
   - Added embedded web shell (`/api/terminal`), enabled on LAN via `MDA_ENABLE_TERMINAL=1` in [mdau_server.service](file:///home/luka/Code/EnvBike/mda-server/mdau_server.service).
@@ -18,7 +19,7 @@ Running summary of implemented features, bug fixes, and architectural changes ac
 ## 2. Map Visualization, Offline Maps & GPS Quality (`mda-server`)
 - **Map UX & Auto-Fit / Focus**:
   - Live campaigns default to **Focus** mode enabled; finished campaigns auto-fit (`map.fitBounds`) to the recorded track.
-  - Live campaigns expose all configured species pills without requiring a page reload as slower sensors come online.
+  - Live campaigns expose species from enabled instruments in `devices.json` (plus any recorded species) without requiring a page reload as slower sensors come online.
 - **Offline `.mbtiles` Vector & Raster Map Support**:
   - Added `mda-server/static/maps/` folder with Munich map (`planet_11.337_48.047_b531ac7e.mbtiles`, `20.88 MB`, `z0–z14` PBF).
   - Added `GET /api/offline-maps` and `GET /tiles/mbtiles/<map>/<z>/<x>/<y>.<ext>` in [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py).
@@ -26,6 +27,7 @@ Running summary of implemented features, bug fixes, and architectural changes ac
 - **Settings Tab & Track Contrast**:
   - Added `settings.json` persistence (`/api/settings`) for default map layer, active `.mbtiles` selection with size/tile-count/editable descriptions, and track color palettes (`default`, `plasma`, `turbo`).
   - Added a dark track outline (`trackCasingPane` at `z-index: 399` below `overlayPane` in [index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts) and [gas-measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/gas-measurement-plotter.ts)) so yellow/amber concentration segments stay legible without overlapping neighboring segments when zoomed out, plus a `#track-loading` spinner pill ([index.html](file:///home/luka/Code/EnvBike/mda-server/templates/index.html)) and batch-level UI/pan updates (`onBatchPlotted()`, `hasMoreBacklog`) for fast live catch-up.
+  - Added **Peak/Hotspot & Threshold-Exceedance Markers** on `/map/<id>` ([gas-measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/gas-measurement-plotter.ts), [index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts), [index.html](file:///home/luka/Code/EnvBike/mda-server/templates/index.html)): highlights above-threshold track sections with a crimson outer halo (`weight: 12`), places one `.section-alert-pin` (`!`) marker per triggered section, shows a `★` peak marker (`2` decimal places, `HH:MM`), and renders a snoozable `#map-alert-banner` + pulsing `#map-alert-frame`.
 - **Mock Testing (`mda-server`)**:
   - Added a 52.01 km `Munich Extended Loop` track to [mock_location_measurements.xml](file:///home/luka/Code/EnvBike/mda-server/tests/mock/mock_location_measurements.xml) and `--campaign` / `--track` CLI options to [mock_measurements.py](file:///home/luka/Code/EnvBike/mda-server/mock_measurements.py).
 - **GPS Glitch Filtering**:
