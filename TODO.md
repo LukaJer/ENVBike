@@ -1,5 +1,8 @@
 # TODO
 
+- [ ] **Keep Screen Awake on Phones (Wake Lock)** *(Est. 1–2 hrs)*
+  - Add a "Keep Screen Awake" toggle on the Dashboard and Live Map using `navigator.wakeLock.request('screen')` (with `visibilitychange` re-acquire) when in a secure context (HTTPS), plus a muted looping `<video>` fallback for plain HTTP LAN access.
+
 - [ ] **Device Configuration & Service Control from UI** *(Est. 2–3 hrs)*
   - Edit `devices.json` settings directly from the Settings tab (enable/disable devices, ports/IPs, intervals, stale/offline thresholds).
   - Add dedicated controls to restart the publisher and server processes from the UI *(web terminal already implemented in Diagnostics)*.
