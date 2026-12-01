@@ -106,6 +106,22 @@ cd mda-server
 ./venv/bin/python mock_measurements.py --campaign "Munich Loop Test" --track "Munich Extended Loop"
 ```
 
+### Mock GPS Only (Real Instruments Without GNSS)
+
+To read real data from enabled instruments while mocking GPS coordinates (defaulting to the GPX routes in `mda-server/tests/mock/mock_location_measurements.xml`) and GPS time (from system time):
+```bash
+cd mda-publishers
+./venv/bin/python main.py --mock-gps
+# Optional: select a specific track or fallback synthetic mode (circle/walk/static)
+./venv/bin/python main.py --mock-gps --mock-track "Munich Extended Loop"
+```
+
+Or run the standalone GPS-only publisher from the root directory:
+```bash
+python3 mock_gps.py --list-tracks
+python3 mock_gps.py --track "Munich Extended Loop"
+```
+
 ### Web UI & Security
 
 - **Tabs**: **Dashboard** (campaigns + live telemetry), **Diagnostics** (logs, disk/DB usage, log pruning, web terminal), and **Settings** (map layer, palette, offline `.mbtiles`, concentration alerts, 4-digit PIN).
