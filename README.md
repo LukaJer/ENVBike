@@ -125,7 +125,7 @@ python3 mock_gps.py --track "Munich Extended Loop"
 ### Web UI & Security
 
 - **Tabs**: **Dashboard** (campaigns + live telemetry), **Diagnostics** (logs, disk/DB usage, log pruning, web terminal), and **Settings** (map layer, palette, offline `.mbtiles`, concentration alerts, 4-digit PIN).
-- **4-Digit PIN**: Diagnostics and Settings are protected by a 4-digit PIN (default `1234`, or set `MDA_ADMIN_PIN`; update anytime in Settings).
+- **4-Digit PIN**: Diagnostics and Settings are protected by a 4-digit PIN (default `1234`, or set `MDA_ADMIN_PIN`; update anytime in Settings). To reset a forgotten PIN from the local command line, remove `"pin_hash"` from `"security"` in `settings.json` (or delete `settings.json`) and restart the server.
 - **Multi-Phone Sync**: Active campaigns, recording pause/resume, and alert settings sync automatically across connected phones via SSE (`/api/live/stream`).
 
 ---

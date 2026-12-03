@@ -27,7 +27,7 @@
     "enabled": true,
     "name": "Carbon Monoxide",
     "subtitle": "Envea CO12e",
-    "species": ["CO"],
+    "species": ["CO", "CO2"],
     "mode": "modbus",
     "host": "169.254.169.3",
     "port": 502,
