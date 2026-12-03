@@ -72,7 +72,7 @@ if [[ "$SKIP_APT" -eq 0 ]]; then
 fi
 
 if [[ -d "$ROOT_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
-    if [[ ! -f "$ROOT_DIR/mda-server/app.py" || ! -f "$ROOT_DIR/mda-publishers/main.py" ]]; then
+    if [[ ! -f "$ROOT_DIR/mda-server/server.py" || ! -f "$ROOT_DIR/mda-publishers/main.py" ]]; then
         echo "==> Initializing git submodules..."
         git -C "$ROOT_DIR" submodule update --init --recursive
     fi
@@ -131,9 +131,9 @@ Next steps:
   1. (Optional) Drop offline .mbtiles maps into:
        $ROOT_DIR/mda-server/static/maps/
   2. Start the server:
-       cd $ROOT_DIR/mda-server && venv/bin/python app.py
+       cd $ROOT_DIR/mda-server && venv/bin/python server.py
        # Or via gunicorn (production):
-       # cd $ROOT_DIR/mda-server && MDA_ENABLE_TERMINAL=1 venv/bin/gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 'app:create_app()'
+       # cd $ROOT_DIR/mda-server && MDA_ENABLE_TERMINAL=1 venv/bin/gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 'server:create_app()'
   3. Start the sensor publishers:
        cd $ROOT_DIR/mda-publishers && venv/bin/python main.py
 EOF

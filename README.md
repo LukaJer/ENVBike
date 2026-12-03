@@ -72,7 +72,7 @@ python3 -m venv venv
 
 ```bash
 cd mda-server
-./venv/bin/python app.py
+./venv/bin/python server.py
 ```
 
 The web UI and API will be available at **`http://127.0.0.1:5000`** (or `http://<device-ip>:5000` on the local network).
@@ -80,7 +80,7 @@ The web UI and API will be available at **`http://127.0.0.1:5000`** (or `http://
 For production (systemd / `mdau_server.service` — must use `--workers 1` so in-memory `live_cache` and SSE state are shared):
 ```bash
 cd mda-server
-./venv/bin/gunicorn --workers 1 --threads 16 --bind 0.0.0.0:5000 'app:create_app()'
+./venv/bin/gunicorn --workers 1 --threads 16 --bind 0.0.0.0:5000 'server:create_app()'
 ```
 
 ### Start the Publishers (Real Hardware)
@@ -98,7 +98,7 @@ cd mda-publishers
 
 ### Run with Mock Measurements (Testing Without Hardware)
 
-In a second terminal (while `app.py` is running):
+In a second terminal (while `server.py` is running):
 ```bash
 cd mda-server
 ./venv/bin/python mock_measurements.py
@@ -121,6 +121,26 @@ Or run the standalone GPS-only publisher from the root directory:
 python3 mock_gps.py --list-tracks
 python3 mock_gps.py --track "Munich Extended Loop"
 ```
+
+### Run as Linux Systemd Services
+
+Unit templates are provided in `mda-server/mdau_server.service` and `mda-publishers/mdau_pub.service`:
+
+1. Copy both unit files to `/etc/systemd/system/`:
+   ```bash
+   sudo cp mda-server/mdau_server.service mda-publishers/mdau_pub.service /etc/systemd/system/
+   ```
+2. Edit `/etc/systemd/system/mdau_server.service` and `/etc/systemd/system/mdau_pub.service` to match your Linux `User`/`Group` and repo path (`WorkingDirectory`, `PATH`, and `ExecStart`). In `mdau_pub.service`, set `ExecStart` to `.../venv/bin/python main.py` for the `devices.json`-driven publishers (instead of legacy `publish.py`).
+3. Reload systemd, enable on boot, and start both services:
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now mdau_server.service mdau_pub.service
+   ```
+4. Check status or logs anytime:
+   ```bash
+   sudo systemctl status mdau_server.service mdau_pub.service
+   journalctl -u mdau_server.service -u mdau_pub.service -f
+   ```
 
 ### Web UI & Security
 

@@ -11,18 +11,15 @@ The root directory is a git repository (branch `main`) with two git submodules (
 - **`mda-publishers/`** (git submodule): Python sensor publishers that read data from gas, particulate matter (PM), wind, and GPS sensors and `POST` measurements to the local server (`http://127.0.0.1:5000/measurement/...`).
 - **`mda-server/`** (git submodule): Flask + SQLAlchemy backend and TypeScript/Leaflet/MapLibre frontend (`static/src/`) for storing, visualizing, and serving campaign measurements.
 - **Root configuration & documentation**:
-  - `devices.json`: Authoritative device configuration (enabled flags, serial `/dev/serial/by-id/...` paths, Modbus IPs/ports, polling intervals, stale/offline thresholds) shared by `mda-publishers/main.py` and `mda-server/app.py`.
+  - `devices.json`: Authoritative device configuration (enabled flags, serial `/dev/serial/by-id/...` paths, Modbus IPs/ports, polling intervals, stale/offline thresholds) shared by `mda-publishers/main.py` and `mda-server/server.py`.
   - `settings.json`: Server & map settings (`map.default_layer`, `map.color_palette`, `map.active_mbtiles`, `map.mbtiles_descriptions`, etc.) read/written by `/api/settings`.
   - `SUMMARY.md`: Running summary of implemented features, fixes, and current system state.
   - `TODO.md`: Prioritized backlog with completion status and effort estimates.
   - `bugs.md`: Code review findings and fix status across all components.
-- **Root scripts**:
-  - `mmu_downloader_core.py`: Shared chunked-download and GPS-matching library.
-  - `mmu_auto_download.py`: Fire-and-forget campaign export script (expects `<campaign_id> <start_iso> <end_iso>`).
-  - `data_downloader_v3.py`: Manual backup downloader wrapping `mmu_downloader_core.py`.
-  - `data_downloader.py`, `data_downloader_V2.py`: Legacy single-window / offset downloaders.
-  - `gps_sync_time_utc.sh`: Reads `$GNRMC`/`$GPRMC` from the u-blox `/dev/serial/by-id/...` device (fallback `/dev/ttyACM0`) and sets system UTC time via `sudo date -u -s`.
+- **Root scripts & legacy (`legacy/`)**:
+  - `mock_gps.py`: Standalone mock GPS publisher using saved GPX/XML routes.
   - `install.sh`: Idempotent setup script for new PCs/Raspberry Pis (system packages, submodules, both Python venvs, directories, and Webpack frontend build).
+  - `legacy/`: Unused/legacy scripts (`mmu_downloader_core.py`, `mmu_auto_download.py`, `data_downloader.py`, `data_downloader_V2.py`, `data_downloader_v3.py`, `gps_sync_time_utc.sh`).
 
 ## Architecture & Data Flow
 
