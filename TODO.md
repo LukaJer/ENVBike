@@ -3,13 +3,13 @@
 - [ ] **Keep Screen Awake on Phones (Wake Lock)** *(Est. 1–2 hrs)*
   - Add a "Keep Screen Awake" toggle on the Dashboard and Live Map using `navigator.wakeLock.request('screen')` (with `visibilitychange` re-acquire) when in a secure context (HTTPS), plus a muted looping `<video>` fallback for plain HTTP LAN access.
 
-- [ ] **Orphaned Campaign Recovery on Boot** *(Est. 1 hr)*
+- [x] **Orphaned Campaign Recovery on Boot** *(Est. 1 hr)*
   - On server startup, detects any dangling `end=None` campaigns left open after an unexpected RPi reboot/power loss, closes them at their last recorded measurement timestamp, logs the recovery, and displays a dismissible notice on the Dashboard.
 
 - [x] **Disk Space & Retention Guard** *(Est. 1–2 hrs)*
   - Displays free disk space in Diagnostics (`Disk: X GB free (Y%) · DB: Z MB`), warns on the Dashboard when free space drops below `10%`, and provides a PIN-protected `POST /api/logs/prune` control in Diagnostics.
 
-- [ ] **Rolling Time-Series Chart** *(Est. 2–3 hrs)*
+- [x] **Rolling Time-Series Chart** *(Est. 2–3 hrs)*
   - Add a collapsible mini-plot (last 5–15 minutes of the selected species) on the Dashboard or Live Map so concentration spikes remain visible when stationary.
 
 - [ ] **GeoJSON / GPX Export & Campaign Summary** *(Est. 2 hrs)*
@@ -18,7 +18,7 @@
 - [ ] **Ride Telemetry Pill** *(TBD)*
   - Show live speed (`km/h`), distance covered (`km`), elapsed ride time, and current wind vector arrow directly on `/map/<id>`.
 
-- [ ] **Quick Field Notes / Event Pins** *(TBD)*
+- [x] **Quick Field Notes / Event Pins** *(TBD)*
   - Add a "Drop Tag" button on the Live Map / Dashboard (e.g. *Truck*, *Construction*, *Tunnel*, *Custom note*) saved with timestamp + GPS and rendered as pins along the campaign track.
 
 - [x] **Device Configuration & Service Control from UI** *(Est. 2–3 hrs)*
@@ -45,7 +45,7 @@
 - [x] **Real-Time Push Updates (SSE)**
   - Replaced `/api/live` polling in `campaigns.html` with Server-Sent Events (`EventSource` on `/api/live/stream` with automatic polling fallback) pushed immediately when `POST /measurement/<type>` or `/enable-measurements/<enable>` updates state.
 
-- [ ] **RTC Battery & GPS Hardware Clock Sync** *(Est. 20–30 mins)*
+- [x] **RTC Battery & GPS Hardware Clock Sync** *(Est. 20–30 mins)*
   - Run `sudo -n hwclock -w` right after `sudo -n date -s` in `GpsPublisher._sync_system_time_once()` (`mda-publishers/publishers/gps_publisher.py`) so the RPi RTC hardware chip stays synced to GPS.
   - Optionally add a timeout/flag to `gps_time.wait_for_gps_initialization()` so `EnveaPublisher` and `GrimmPublisher` can start using RTC time indoors before a GPS fix arrives.
 
