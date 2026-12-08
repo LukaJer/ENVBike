@@ -1,7 +1,7 @@
 # TODO
 
-- [ ] **Grimm 11-D Serial Controls in Device Config UI** *(Est. 1 hr)*
-  - Add options/controls in the Settings → Devices UI to send serial commands to Grimm 11-D (`S\r` Stop, `R\r` Run/Restart measurement, `M\r` Mass mode) and optionally auto-send `R\r` if no mass data arrives after a timeout.
+- [x] **Grimm 11-D Serial Controls in Device Config UI** *(Est. 1 hr)*
+  - Added options/controls in the Settings → Devices UI to send serial commands to Grimm 11-D (`S\r` Stop, `R\r` Run/Restart measurement, `M\r` Mass mode) via `/api/devices/grimm/command` + publisher polling, and optional auto-send `R\r` if no mass data arrives after a configurable timeout.
 
 - [ ] **Keep Screen Awake on Phones (Wake Lock)** *(Est. 1–2 hrs)*
   - Add a "Keep Screen Awake" toggle on the Dashboard and Live Map using `navigator.wakeLock.request('screen')` (with `visibilitychange` re-acquire) when in a secure context (HTTPS), plus a muted looping `<video>` fallback for plain HTTP LAN access.

@@ -43,7 +43,9 @@
     "port": "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A9GNY7XK-if00-port0",
     "interval": 6.0,
     "stale_after": 25,
-    "offline_after": 120
+    "offline_after": 120,
+    "auto_restart_enabled": false,
+    "auto_restart_timeout": 60
   },
   "Picarro": {
     "enabled": false,
