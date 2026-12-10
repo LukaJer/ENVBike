@@ -1,5 +1,19 @@
 # TODO
 
+- [ ] **Static Campaign Mode (No Map, Fixed Location)** *(TBD)*
+  - Support starting/recording stationary campaigns at a fixed location (no GPS/map required, with fixed coordinates/location label and time-series focused view).
+
+- [ ] **Campaign Time-Series & Chart Improvements** *(TBD)*
+  - Add time-series charts for individual campaigns (not just the live rolling window).
+  - Improve the time-series chart UI/usability and display the current readout/sampling interval.
+
+- [ ] **Separate Alerts Tab (No PIN Required)** *(Est. 1 hr)*
+  - Expose the High Concentration Alerts configuration in its own top-level **Alerts** tab in the UI so thresholds and alert toggles can be viewed and adjusted without entering the Settings PIN.
+
+- [ ] **Rename `mda-publishers/main.py` to `publisher.py`** *(Est. 15 mins)*
+  - Rename `mda-publishers/main.py` → `mda-publishers/publisher.py` and update `mdau_pub.service`, `publishers/main.py`, `README.md`, `SUMMARY.md`, and `AGENTS.md`.
+ - [ ] **fix PW requirement for restarting services** 
+
 - [x] **Grimm 11-D Serial Controls in Device Config UI** *(Est. 1 hr)*
   - Added options/controls in the Settings → Devices UI to send serial commands to Grimm 11-D (`S\r` Stop, `R\r` Run/Restart measurement, `M\r` Mass mode) via `/api/devices/grimm/command` + publisher polling, and optional auto-send `R\r` if no mass data arrives after a configurable timeout.
 
