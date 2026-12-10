@@ -1,18 +1,19 @@
 # TODO
 
-- [ ] **Static Campaign Mode (No Map, Fixed Location)** *(TBD)*
-  - Support starting/recording stationary campaigns at a fixed location (no GPS/map required, with fixed coordinates/location label and time-series focused view).
+- [x] **Static Campaign Mode (No Map, Fixed Location)** *(TBD)*
+  - Added `mode`, `location_label`, `fixed_lat`, and `fixed_lon` columns to `Campaign` (with automatic SQLite `ALTER TABLE` startup migration), Mobile/Static mode selector + optional fixed coordinates + **Use Current GPS** button in Start New Campaign, and `Static` badge + direct **Chart** action in the Campaigns table.
 
-- [ ] **Campaign Time-Series & Chart Improvements** *(TBD)*
-  - Add time-series charts for individual campaigns (not just the live rolling window).
-  - Improve the time-series chart UI/usability and display the current readout/sampling interval.
+- [x] **Campaign Time-Series & Chart Improvements** *(TBD)*
+  - Built a dedicated top-level **Viewer** tab combining a campaign switcher (`Live (Rolling)` + all campaigns), overview metric chips (`Duration`, `Distance`, `Avg Speed`, `Field Tags` / `Static` location), a clickable per-species summary stats table (`Min`, `Mean`, `P95`, `Max`, `Exceedances`, `Samples`), an interactive `420px` dual-axis plot (live-map-style species pill bar, optional 2nd species comparison, always-visible `0` baseline, Field Note event lines, readout interval badge, drag/wheel X-zoom, **Clip P99**, and left Y-axis scroll scaling), and a synced square concentration map.
 
-- [ ] **Separate Alerts Tab (No PIN Required)** *(Est. 1 hr)*
-  - Expose the High Concentration Alerts configuration in its own top-level **Alerts** tab in the UI so thresholds and alert toggles can be viewed and adjusted without entering the Settings PIN.
+- [x] **Separate Alerts Tab (No PIN Required)** *(Est. 1 hr)*
+  - Moved High Concentration Alerts configuration into its own top-level **Alerts** tab (`Dashboard | Viewer | Alerts | Settings`) and allowed alert-only `POST /api/settings` updates without requiring the Settings admin PIN.
 
-- [ ] **Rename `mda-publishers/main.py` to `publisher.py`** *(Est. 15 mins)*
-  - Rename `mda-publishers/main.py` → `mda-publishers/publisher.py` and update `mdau_pub.service`, `publishers/main.py`, `README.md`, `SUMMARY.md`, and `AGENTS.md`.
- - [ ] **fix PW requirement for restarting services** 
+- [x] **Rename `mda-publishers/main.py` to `publisher.py`** *(Est. 15 mins)*
+  - Renamed `mda-publishers/main.py` → `mda-publishers/publisher.py` and updated `mdau_pub.service`, `install.sh`, `README.md`, `SUMMARY.md`, and `AGENTS.md`.
+
+- [x] **Fix PW Requirement for Restarting Services**
+  - Added `/etc/sudoers.d/envbike` (`NOPASSWD` for `systemctl restart mdau_pub.service`, `systemctl restart mdau_server.service`, and `arp-scan --localnet`, validated with `visudo -cf`) in `install.sh` and documented it in `README.md`.
 
 - [x] **Grimm 11-D Serial Controls in Device Config UI** *(Est. 1 hr)*
   - Added options/controls in the Settings → Devices UI to send serial commands to Grimm 11-D (`S\r` Stop, `R\r` Run/Restart measurement, `M\r` Mass mode) via `/api/devices/grimm/command` + publisher polling, and optional auto-send `R\r` if no mass data arrives after a configurable timeout.
@@ -29,8 +30,8 @@
 - [x] **Rolling Time-Series Chart** *(Est. 2–3 hrs)*
   - Add a collapsible mini-plot (last 5–15 minutes of the selected species) on the Dashboard or Live Map so concentration spikes remain visible when stationary.
 
-- [ ] **GeoJSON / GPX Export & Campaign Summary** *(Est. 2 hrs)*
-  - Add `.geojson` and `.gpx` export formats alongside CSV/JSON in `/campaign/<id>/download`, and display per-campaign summary stats (min, mean, p95, peak, exceedance count) in the Campaigns table.
+- [ ] **GeoJSON / GPX Export** *(Est. 1–2 hrs)*
+  - Add `.geojson` and `.gpx` export formats alongside CSV/JSON in `/campaign/<id>/download` *(per-campaign summary stats are already displayed in the Viewer tab via `/api/campaign/<id>/summary`)*.
 
 - [ ] **Ride Telemetry Pill** *(TBD)*
   - Show live speed (`km/h`), distance covered (`km`), elapsed ride time, and current wind vector arrow directly on `/map/<id>`.

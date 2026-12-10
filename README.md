@@ -20,7 +20,7 @@ EnvBike/
 
 All instruments are configured in [`devices.json`](devices.json) at the workspace root:
 - Set `"enabled": true` or `"enabled": false` per device (`AC32e`, `O342e`, `CO12e`, `Grimm11D`, `Picarro`, `GPS`, `Wind`).
-- `mda-publishers/main.py` only starts enabled devices.
+- `mda-publishers/publisher.py` only starts enabled devices.
 - The dashboard (`http://127.0.0.1:5000`) only displays enabled devices (while the map view shows whatever species exist in a campaign's recorded data).
 - `mda-server/mock_measurements.py` also respects `devices.json`.
 
@@ -83,7 +83,7 @@ cd mda-server
 
 ```bash
 cd mda-publishers
-./venv/bin/python main.py
+./venv/bin/python publisher.py
 ```
 
 ### Run with Mock Measurements (Testing Without Hardware)
@@ -101,9 +101,9 @@ cd mda-server
 To read real data from enabled instruments while mocking GPS coordinates (defaulting to the GPX routes in `mda-server/tests/mock/mock_location_measurements.xml`) and GPS time (from system time):
 ```bash
 cd mda-publishers
-./venv/bin/python main.py --mock-gps
+./venv/bin/python publisher.py --mock-gps
 # Optional: select a specific track or fallback synthetic mode (circle/walk/static)
-./venv/bin/python main.py --mock-gps --mock-track "Munich Extended Loop"
+./venv/bin/python publisher.py --mock-gps --mock-track "Munich Extended Loop"
 ```
 
 Or run the standalone GPS-only publisher from the root directory:
@@ -121,9 +121,11 @@ Unit templates are provided in `mda-server/mdau_server.service` and `mda-publish
    sudo cp mda-server/mdau_server.service mda-publishers/mdau_pub.service /etc/systemd/system/
    ```
 2. Edit `/etc/systemd/system/mdau_server.service` and `/etc/systemd/system/mdau_pub.service` to match your Linux `User`/`Group` and repo path (`WorkingDirectory` is the only path line you need to change in each file; `mdau_server.service` also includes `--graceful-timeout 3` and `TimeoutStopSec=5` so active SSE connections don't stall `systemctl stop`/`restart`).
-3. If you use the UI Network Scanner (`arp-scan --localnet`) under systemd, grant `cap_net_raw` to `arp-scan` once:
+3. Allow the UI (**Settings → Devices**) to restart services and run `arp-scan --localnet` without a sudo password prompt (`install.sh` also sets this up automatically):
    ```bash
-   sudo setcap cap_net_raw+ep /usr/sbin/arp-scan
+   echo "$USER ALL=(root) NOPASSWD: $(command -v systemctl) restart mdau_pub.service, $(command -v systemctl) restart mdau_server.service, $(command -v arp-scan || echo /usr/sbin/arp-scan) --localnet" | sudo tee /etc/sudoers.d/envbike >/dev/null
+   sudo chmod 0440 /etc/sudoers.d/envbike
+   sudo visudo -cf /etc/sudoers.d/envbike
    ```
 4. Reload systemd, enable on boot, and start both services:
    ```bash
@@ -138,8 +140,8 @@ Unit templates are provided in `mda-server/mdau_server.service` and `mda-publish
 
 ### Web UI & Security
 
-- **Tabs**: **Dashboard** (campaigns + live telemetry), **Diagnostics** (logs, disk/DB usage, log pruning, web terminal), and **Settings** (map layer, palette, offline `.mbtiles`, concentration alerts, 4-digit PIN).
-- **4-Digit PIN**: Diagnostics and Settings are protected by a 4-digit PIN (default `1234`, or set `MDA_ADMIN_PIN`; update anytime in Settings). To reset a forgotten PIN from the local command line, remove `"pin_hash"` from `"security"` in `settings.json` (or delete `settings.json`) and restart the server.
+- **Tabs**: **Dashboard** (campaigns, Mobile/Static start form, live telemetry), **Viewer** (live rolling or per-campaign stats, dual-axis time-series plot, synced concentration map), **Alerts** (PIN-free concentration alert thresholds & actions), and **Settings** (PIN-locked subtabs: **Map**, **Devices**, **Diagnostics**, and **Security**).
+- **4-Digit PIN**: The **Settings** tab (Map, Devices, Diagnostics, Security) is protected by a 4-digit PIN (default `1234`, or set `MDA_ADMIN_PIN`; update anytime in **Settings → Security**), while **Dashboard**, **Viewer**, and **Alerts** remain PIN-free. To reset a forgotten PIN from the local command line, remove `"pin_hash"` from `"security"` in `settings.json` (or delete `settings.json`) and restart the server.
 - **Multi-Phone Sync**: Active campaigns, recording pause/resume, and alert settings sync automatically across connected phones via SSE (`/api/live/stream`).
 
 ---

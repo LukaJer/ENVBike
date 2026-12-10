@@ -72,7 +72,7 @@ if [[ "$SKIP_APT" -eq 0 ]]; then
 fi
 
 if [[ -d "$ROOT_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
-    if [[ ! -f "$ROOT_DIR/mda-server/server.py" || ! -f "$ROOT_DIR/mda-publishers/main.py" ]]; then
+    if [[ ! -f "$ROOT_DIR/mda-server/server.py" || ! -f "$ROOT_DIR/mda-publishers/publisher.py" ]]; then
         echo "==> Initializing git submodules..."
         git -C "$ROOT_DIR" submodule update --init --recursive
     fi
@@ -123,6 +123,23 @@ if ! id -nG "$USER" | grep -qwE '(dialout|uucp)'; then
     echo "     Then log out and back in."
 fi
 
+if [[ "$SKIP_APT" -eq 0 ]] && command -v sudo >/dev/null 2>&1; then
+    echo "==> Configuring passwordless sudo for EnvBike service restarts & arp-scan (/etc/sudoers.d/envbike)"
+    TARGET_USER="${SUDO_USER:-$USER}"
+    SYSTEMCTL_BIN="$(command -v systemctl || echo /usr/bin/systemctl)"
+    ARPSCAN_BIN="$(command -v arp-scan || echo /usr/sbin/arp-scan)"
+    TMP_SUDOERS="$(mktemp)"
+    cat > "$TMP_SUDOERS" <<SUDOERS
+$TARGET_USER ALL=(root) NOPASSWD: $SYSTEMCTL_BIN restart mdau_pub.service, $SYSTEMCTL_BIN restart mdau_server.service, $ARPSCAN_BIN --localnet
+SUDOERS
+    if sudo visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
+        sudo install -m 0440 -o root -g root "$TMP_SUDOERS" /etc/sudoers.d/envbike
+    else
+        echo "Warning: visudo validation failed; skipping /etc/sudoers.d/envbike." >&2
+    fi
+    rm -f "$TMP_SUDOERS"
+fi
+
 cat <<EOF
 
 ==> EnvBike installation complete!
@@ -135,5 +152,5 @@ Next steps:
        # Or via gunicorn (production):
        # cd $ROOT_DIR/mda-server && MDA_ENABLE_TERMINAL=1 venv/bin/gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 'server:create_app()'
   3. Start the sensor publishers:
-       cd $ROOT_DIR/mda-publishers && venv/bin/python main.py
+       cd $ROOT_DIR/mda-publishers && venv/bin/python publisher.py
 EOF
