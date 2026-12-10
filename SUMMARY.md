@@ -24,7 +24,7 @@ Running summary of implemented features, bug fixes, and architectural changes ac
   - Live campaigns expose species from enabled instruments in `devices.json` (plus any recorded species) without requiring a page reload as slower sensors come online.
 - **Offline `.mbtiles` Vector & Raster Map Support**:
   - Added `mda-server/static/maps/` folder with Munich map (`planet_11.337_48.047_b531ac7e.mbtiles`, `20.88 MB`, `z0–z14` PBF).
-  - Added `GET /api/offline-maps` and `GET /tiles/mbtiles/<map>/<z>/<x>/<y>.<ext>` in [app.py](file:///home/luka/Code/EnvBike/mda-server/app.py).
+  - Added `GET /api/offline-maps` and `GET /tiles/mbtiles/<map>/<z>/<x>/<y>.<ext>` in [server.py](file:///home/luka/Code/EnvBike/mda-server/server.py).
   - Integrated `maplibre-gl@4.7.1` + `@maplibre/maplibre-gl-leaflet` ([mbtiles-style.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/mbtiles-style.ts), [index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts)) for offline **Color (`MBTiles`)** and **Grayscale (`MBTilesG`)** layers with smooth overzooming up to `z19`.
 - **Settings Tab & Track Contrast**:
   - Added `settings.json` persistence (`/api/settings`) for default map layer, active `.mbtiles` selection with size/tile-count/editable descriptions, and track color palettes (`default`, `plasma`, `turbo`).
@@ -37,8 +37,9 @@ Running summary of implemented features, bug fixes, and architectural changes ac
 
 ## 3. Sensor Publishers & Hardware Support (`mda-publishers`)
 - **Envea + Grimm + UMB + Picarro Support**:
-  - Added `devices.json`-driven startup ([main.py](file:///home/luka/Code/EnvBike/mda-publishers/main.py)) with `/dev/serial/by-id/...` paths, `EnveaAnalyzer` Modbus/TCP (`AC32e`, `O342e`, `CO12e`) warmup/reference-zero status reporting, `Grimm11D` PM parsing, and `UMB` wind sensor improvements.
-  - Added `GPS` → system clock sync (`sudo -n date -s`) and `time.monotonic()` extrapolation in `gps_time.py`.
+  - Added `devices.json`-driven startup ([main.py](file:///home/luka/Code/EnvBike/mda-publishers/main.py)) with `/dev/serial/by-id/...` paths, `EnveaAnalyzer` Modbus/TCP (`AC32e`, `O342e`, `CO12e` — CO only) warmup/reference-zero status reporting (`HR:183`/`HR:181`), `Grimm11D` PM parsing, and `UMB` wind sensor improvements (including stripping trailing `\r\n` after UMB `EOT`).
+  - Added `GPS` → system clock sync (`sudo -n date -s` + `hwclock -w`) and `time.monotonic()` extrapolation in `gps_time.py`.
+  - Removed legacy scripts (`legacy/` and `mda-publishers/publish.py`) and simplified [mdau_server.service](file:///home/luka/Code/EnvBike/mda-server/mdau_server.service) (with `--graceful-timeout 3` / `TimeoutStopSec=5`) and [mdau_pub.service](file:///home/luka/Code/EnvBike/mda-publishers/mdau_pub.service) so only `WorkingDirectory` needs to be edited per installation.
 
 ## 4. Code Review & Critical/High Bug Fixes
 - Conducted Round 1 & Round 3 multi-agent code reviews documented in [bugs.md](file:///home/luka/Code/EnvBike/bugs.md) and resolved **all 9 Critical and 35 High** bugs (including PIN rate-limiting, `0o600` atomic `settings.json` / `.flask_secret` + PBKDF2 `pin_hash` / `pin_epoch` / TTL, `HEAD /api/live/stream` semaphore fix, `POST`-only campaign mutations, cursor-paginated `/measurement/gas`, and per-plotter alert/snooze state):
@@ -52,7 +53,8 @@ Running summary of implemented features, bug fixes, and architectural changes ac
   - Switched map species polling to **lazy / active-only** creation & polling ([index.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/index.ts)), pausing hidden plotters and only fetching `getBaseConcentration()` when a baseline species is selected.
   - Replaced per-segment `L.geoJson()` SVG layers + CSS `drop-shadow` with Leaflet's **Canvas renderer** (`L.canvas()`), lightweight `L.polyline` + dark casing polyline, and lazy click popups ([gas-measurement-plotter.ts](file:///home/luka/Code/EnvBike/mda-server/static/src/gas-measurement-plotter.ts), [livemap.css](file:///home/luka/Code/EnvBike/mda-server/static/src/livemap.css)).
   - Switched Webpack ([webpack.config.js](file:///home/luka/Code/EnvBike/mda-server/static/webpack.config.js)) to **`mode: 'production'`**, shrinking `bundle.js` from `1.59 MiB` to `1020 KiB`.
-- **Backend (`mda-server/app.py`)**:
+- **Backend (`mda-server/server.py`)**:
+  - Updated `/api/network/scan` to search `/usr/sbin:/sbin:/usr/local/sbin` for `arp-scan` under systemd's minimal `PATH`.
   - Tuned SQLite PRAGMAs (`synchronous=NORMAL`, `cache_size=-16000`, `temp_store=MEMORY` alongside `WAL` and `busy_timeout=5000`).
   - Added thread-local read-only `.mbtiles` connection caching (`_get_mbtiles_conn`) keyed by `(path, mtime_ns)`.
   - Added `ix_log_datetime` and `ix_log_sensor_datetime` indexes on the `log` table.

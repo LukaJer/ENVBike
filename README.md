@@ -7,15 +7,11 @@ EnvBike is a mobile environmental monitoring system (Mobile Data Acquisition Uni
 ```text
 EnvBike/
 ├── devices.json             # Central device enable/disable, connection & interval config
+├── settings.json            # Server, map, alert & PIN security settings (untracked)
 ├── install.sh               # Idempotent setup script (apt, submodules, venvs, npm build)
+├── mock_gps.py              # Standalone mock GPS publisher using saved GPX routes
 ├── mda-publishers/          # Sensor acquisition & HTTP publishers (git submodule)
-├── mda-server/              # Flask backend, SQLite storage & Leaflet/MapLibre UI (git submodule)
-├── mmu_downloader_core.py   # Chunked data exporter with GPS timestamp matching
-├── mmu_auto_download.py     # Automated per-campaign exporter
-├── data_downloader_v3.py    # Manual backup exporter using mmu_downloader_core.py
-├── data_downloader.py       # Legacy single-request downloader
-├── data_downloader_V2.py    # Legacy offset-based downloader
-└── gps_sync_time_utc.sh     # Syncs system UTC clock from GPS NMEA ($GNRMC)
+└── mda-server/              # Flask backend, SQLite storage & Leaflet/MapLibre UI (git submodule)
 ```
 
 ---
@@ -90,12 +86,6 @@ cd mda-publishers
 ./venv/bin/python main.py
 ```
 
-For the legacy `config.ini`-driven setup (Picarro / LI-7810 / Wind / GPS):
-```bash
-cd mda-publishers
-./venv/bin/python publish.py
-```
-
 ### Run with Mock Measurements (Testing Without Hardware)
 
 In a second terminal (while `server.py` is running):
@@ -130,13 +120,17 @@ Unit templates are provided in `mda-server/mdau_server.service` and `mda-publish
    ```bash
    sudo cp mda-server/mdau_server.service mda-publishers/mdau_pub.service /etc/systemd/system/
    ```
-2. Edit `/etc/systemd/system/mdau_server.service` and `/etc/systemd/system/mdau_pub.service` to match your Linux `User`/`Group` and repo path (`WorkingDirectory`, `PATH`, and `ExecStart`). In `mdau_pub.service`, set `ExecStart` to `.../venv/bin/python main.py` for the `devices.json`-driven publishers (instead of legacy `publish.py`).
-3. Reload systemd, enable on boot, and start both services:
+2. Edit `/etc/systemd/system/mdau_server.service` and `/etc/systemd/system/mdau_pub.service` to match your Linux `User`/`Group` and repo path (`WorkingDirectory` is the only path line you need to change in each file; `mdau_server.service` also includes `--graceful-timeout 3` and `TimeoutStopSec=5` so active SSE connections don't stall `systemctl stop`/`restart`).
+3. If you use the UI Network Scanner (`arp-scan --localnet`) under systemd, grant `cap_net_raw` to `arp-scan` once:
+   ```bash
+   sudo setcap cap_net_raw+ep /usr/sbin/arp-scan
+   ```
+4. Reload systemd, enable on boot, and start both services:
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now mdau_server.service mdau_pub.service
    ```
-4. Check status or logs anytime:
+5. Check status or logs anytime:
    ```bash
    sudo systemctl status mdau_server.service mdau_pub.service
    journalctl -u mdau_server.service -u mdau_pub.service -f
@@ -177,12 +171,5 @@ npm run build
 
 ## Exporting Campaign Data
 
-- **Web Dashboard**: Click **JSON** or **CSV** next to any campaign on `http://127.0.0.1:5000` (exports all gas/PM measurements matched to the nearest GPS fix within 15 seconds).
-- **CLI Backup (`data_downloader_v3.py`)**: Edit `START_TIME` and `END_TIME` in `data_downloader_v3.py` and run:
-  ```bash
-  python3 data_downloader_v3.py
-  ```
-- **GPS Clock Sync**:
-  ```bash
-  bash gps_sync_time_utc.sh
-  ```
+- **Web Dashboard**: Click **JSON** or **CSV** next to any campaign on `http://127.0.0.1:5000` (streams all gas/PM measurements matched to the nearest GPS fix within 15 seconds).
+- **GPS Clock Sync**: Handled automatically by `GpsPublisher` (`sudo -n date -s` + `hwclock -w`) on the first valid GPS fix.
