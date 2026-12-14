@@ -1,5 +1,8 @@
 # TODO
 
+- [x] **Per-Campaign Pause/Resume (Nested Static/Mobile Campaigns)** *(Est. 2–3 hrs)*
+  - Added `paused_intervals` (JSON) column + auto-migration on `Campaign`, `POST /campaign/<id>/pause` and `POST /campaign/<id>/resume` endpoints replacing global Pause Recording in the Dashboard UI, active duration calculation, and paused-interval filtering across `/api/campaign/<id>/summary`, `/api/timeseries`, `/campaign/<id>/download` (CSV & JSON), `/campaign/<id>/span`, and `/measurement/{gas,wind,location}`.
+
 - [x] **Static Campaign Mode (No Map, Fixed Location)** *(TBD)*
   - Added `mode`, `location_label`, `fixed_lat`, and `fixed_lon` columns to `Campaign` (with automatic SQLite `ALTER TABLE` startup migration), Mobile/Static mode selector + optional fixed coordinates + **Use Current GPS** button in Start New Campaign, and `Static` badge + direct **Chart** action in the Campaigns table.
 
@@ -25,7 +28,7 @@
   - On server startup, detects any dangling `end=None` campaigns left open after an unexpected RPi reboot/power loss, closes them at their last recorded measurement timestamp, logs the recovery, and displays a dismissible notice on the Dashboard.
 
 - [x] **Disk Space & Retention Guard** *(Est. 1–2 hrs)*
-  - Displays free disk space in Diagnostics (`Disk: X GB free (Y%) · DB: Z MB`), warns on the Dashboard when free space drops below `10%`, and provides a PIN-protected `POST /api/logs/prune` control in Diagnostics.
+  - Displays free disk space in Diagnostics (`Disk: X GB free (Y%) · DB: Z MB`), warns on the Dashboard when free space drops below `20%`, auto-stops active campaigns and disables starting new campaigns when free space drops below `10%` (synced live via `/api/live` + SSE), and provides a PIN-protected `POST /api/logs/prune` control in Diagnostics.
 
 - [x] **Rolling Time-Series Chart** *(Est. 2–3 hrs)*
   - Add a collapsible mini-plot (last 5–15 minutes of the selected species) on the Dashboard or Live Map so concentration spikes remain visible when stationary.
