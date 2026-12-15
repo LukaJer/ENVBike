@@ -124,13 +124,22 @@ if ! id -nG "$USER" | grep -qwE '(dialout|uucp)'; then
 fi
 
 if [[ "$SKIP_APT" -eq 0 ]] && command -v sudo >/dev/null 2>&1; then
-    echo "==> Configuring passwordless sudo for EnvBike service restarts & arp-scan (/etc/sudoers.d/envbike)"
+    echo "==> Configuring passwordless sudo for EnvBike service restarts, arp-scan & GPS time sync (/etc/sudoers.d/envbike)"
     TARGET_USER="${SUDO_USER:-$USER}"
     SYSTEMCTL_BIN="$(command -v systemctl || echo /usr/bin/systemctl)"
     ARPSCAN_BIN="$(command -v arp-scan || echo /usr/sbin/arp-scan)"
+    DATE_BIN="$(command -v date || echo /usr/bin/date)"
+    HWCLOCK_BIN="$(command -v hwclock || true)"
+    if [[ -z "$HWCLOCK_BIN" ]]; then
+        if [[ -x /usr/sbin/hwclock ]]; then
+            HWCLOCK_BIN="/usr/sbin/hwclock"
+        else
+            HWCLOCK_BIN="/sbin/hwclock"
+        fi
+    fi
     TMP_SUDOERS="$(mktemp)"
     cat > "$TMP_SUDOERS" <<SUDOERS
-$TARGET_USER ALL=(root) NOPASSWD: $SYSTEMCTL_BIN restart mdau_pub.service, $SYSTEMCTL_BIN restart mdau_server.service, $ARPSCAN_BIN --localnet
+$TARGET_USER ALL=(root) NOPASSWD: $SYSTEMCTL_BIN restart mdau_pub.service, $SYSTEMCTL_BIN restart mdau_server.service, $ARPSCAN_BIN --localnet, $DATE_BIN -s *, $HWCLOCK_BIN -w
 SUDOERS
     if sudo visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
         sudo install -m 0440 -o root -g root "$TMP_SUDOERS" /etc/sudoers.d/envbike
