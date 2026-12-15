@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EnvBike CSV Viewer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --border: #cbd5e1;
+    --border-soft: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-soft: rgba(2, 132, 199, 0.11);
+    --compare: #7c3aed;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+}
+* { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
+body {
+    margin: 0;
+    padding: 16px 20px 56px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+}
+.container {
+    max-width: none;
+    width: 100%;
+    margin: 0 auto;
+    display: grid;
+    gap: 18px;
+}
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+h2 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+.subtitle { color: var(--muted); font-size: 0.85rem; }
+
+/* Buttons & inputs */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s;
+    user-select: none;
+}
+.btn:hover { background: var(--surface-alt); border-color: #94a3b8; }
+.btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-ghost {
+    background: var(--surface-alt);
+    border-color: var(--border);
+    color: var(--text);
+}
+.btn-sm { padding: 5px 11px; font-size: 0.8rem; border-radius: 8px; }
+select.pill-select {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+select.pill-select:hover { border-color: #94a3b8; }
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Metrics bar */
+.viewer-metrics-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.viewer-metric-chip {
+    display: inline-flex;
+    flex-direction: column;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-soft);
+    min-width: 112px;
+}
+.viewer-metric-chip .vm-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+}
+.viewer-metric-chip .vm-val {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 2px;
+}
+
+/* Species pills */
+.viewer-species-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.viewer-species-btn {
+    padding: 5px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.viewer-species-btn:hover { border-color: var(--accent); color: var(--accent); }
+.viewer-species-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
+/* Stats table */
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+th, td {
+    padding: 8px 12px;
+    text-align: right;
+    border-bottom: 1px solid #f1f5f9;
+    white-space: nowrap;
+}
+th:first-child, td:first-child { text-align: left; }
+thead th {
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border-soft);
+}
+tbody tr.viewer-stat-row {
+    cursor: pointer;
+    transition: background 0.12s;
+}
+tbody tr.viewer-stat-row:hover { background: rgba(2, 132, 199, 0.05); }
+tbody tr.viewer-stat-row.active {
+    background: rgba(2, 132, 199, 0.11);
+    font-weight: 600;
+}
+
+/* Dropzone */
+#empty-dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 64px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s;
+}
+#empty-dropzone:hover, #empty-dropzone.dragover {
+    border-color: var(--accent);
+    background: #f0f9ff;
+}
+#drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 132, 199, 0.16);
+    backdrop-filter: blur(2px);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+#drop-overlay.show { display: flex; }
+#drop-overlay .drop-box {
+    background: var(--surface);
+    border: 2px dashed var(--accent);
+    border-radius: 16px;
+    padding: 28px 44px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--accent-hover);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+/* Collapsible stats & advanced plot options */
+.stats-toggle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+.plot-options-panel {
+    display: none;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    font-size: 0.8rem;
+}
+.plot-options-panel.open { display: flex; }
+.opt-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-weight: 600;
+}
+.opt-input {
+    width: 78px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.opt-input:focus { outline: none; border-color: var(--accent); }
+
+/* Plot & tooltips */
+.canvas-wrap { position: relative; }
+.hover-tooltip {
+    display: none;
+    position: absolute;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.93);
+    color: #f8fafc;
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+    z-index: 20;
+}
+
+/* Roses grid */
+.roses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 18px;
+}
+.rose-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 14px 12px 12px;
+    position: relative;
+}
+.rose-panel canvas {
+    width: 100%;
+    max-width: 560px;
+    height: 400px;
+    display: block;
+}
+
+/* Map */
+#viewer-map-container {
+    width: 100%;
+    height: 780px;
+    max-height: 88vh;
+    min-height: 520px;
+    border-radius: 10px;
+    border: 1px solid var(--border-soft);
+    overflow: hidden;
+    position: relative;
+    background: #f8fafc;
+}
+#viewer-map { width: 100%; height: 100%; z-index: 1; }
+#viewer-map-fallback {
+    display: none;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+}
+
+/* Fullscreen card mode */
+.card.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    border-radius: 0;
+    border: none;
+    margin: 0;
+    padding: 16px 20px;
+    display: flex !important;
+    flex-direction: column;
+    background: var(--surface);
+    overflow: hidden;
+}
+#timeseries-card.is-fullscreen .canvas-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+#timeseries-card.is-fullscreen #ts-canvas {
+    height: 100% !important;
+}
+#viewer-map-card.is-fullscreen #viewer-map-container {
+    flex: 1 1 auto;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0;
+}
+</style>
+</head>
+<body>
+<div id="drop-overlay"><div class="drop-box">Drop EnvBike CSV file to load</div></div>
+<input type="file" id="csv-file-input" accept=".csv,text/csv" multiple style="display:none;">
+
+<div class="container">
+    <!-- Top Header & Overview Card -->
+    <section class="card" id="viewer-overview-card">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <button type="button" class="btn btn-primary" id="open-csv-btn">Open CSV…</button>
+                <h1 id="ts-title">EnvBike CSV Viewer</h1>
+                <span class="badge" id="mode-badge" style="display:none;background:var(--accent-soft);color:var(--accent-hover);"></span>
+            </div>
+            <div style="display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <select id="file-select" class="pill-select" style="display:none;max-width:340px;" title="Switch between loaded CSV files"></select>
+                <select id="palette-select" class="pill-select" title="Color palette for map & concentration rose">
+                    <option value="turbo">Palette: Turbo</option>
+                    <option value="plasma">Palette: Plasma</option>
+                    <option value="default">Palette: Green–Red</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="empty-dropzone">
+            <div style="font-size:1.15rem;font-weight:700;margin-bottom:6px;">Drop an EnvBike CSV file here or click to browse</div>
+            <div class="subtitle">Supports mobile GPS tracks, static campaigns, all-species summary stats, wind roses, concentration roses, and field notes. Works 100% locally in your browser.</div>
+        </div>
+
+        <div id="viewer-overview-pills" class="viewer-metrics-bar" style="display:none;"></div>
+
+        <div id="viewer-stats-header" class="stats-toggle-bar" style="display:none;">
+            <button type="button" class="btn btn-ghost btn-sm" id="stats-toggle-btn" aria-expanded="true">Summary Statistics ▾</button>
+            <span class="subtitle" style="font-size:11px;">Click any row to switch the active species</span>
+        </div>
+
+        <div id="viewer-stats-wrap" style="display:none;">
+            <div class="table-wrap">
+                <table id="viewer-stats-table">
+                    <thead>
+                        <tr>
+                            <th>Species</th>
+                            <th>Min</th>
+                            <th>Mean</th>
+                            <th>Median</th>
+                            <th>P95</th>
+                            <th>Max</th>
+                            <th>Samples</th>
+                        </tr>
+                    </thead>
+                    <tbody id="viewer-stats-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Time-Series Card -->
+    <section class="card" id="timeseries-card" style="display:none;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <div id="ts-species-pills" class="viewer-species-bar" role="group" aria-label="Select species"></div>
+                <select id="ts-species-2" class="pill-select" title="Compare 2nd species">
+                    <option value="">Compare: None</option>
+                </select>
+                <select id="ts-smooth-sel" class="pill-select" title="Time-based rolling average">
+                    <option value="0">Smooth: Off</option>
+                    <option value="10">Smooth: 10s</option>
+                    <option value="30">Smooth: 30s</option>
+                    <option value="60">Smooth: 60s</option>
+                    <option value="300">Smooth: 5m</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="ts-show-raw-btn" style="display:none;" title="Toggle original unsmoothed trace">Show Raw</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-autoscale-y-btn" title="Fit Y-axis tightly to visible data range (zero line not required)">Auto Y</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-clip-p99-btn" title="Cap Y-axis & color scale at 99th percentile">Clip P99</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-notes-btn" title="Toggle field NOTE markers">Notes</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-options-btn" title="Toggle advanced plot options (Y limits, log scale, grid, style, reference line)">Options ▾</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-zoom-reset-btn" style="display:none;" title="Reset X/Y zoom">Reset Zoom</button>
+                <span class="badge" id="ts-interval-badge" style="display:none;background:rgba(2,132,199,0.12);color:#0284c7;border:1px solid rgba(2,132,199,0.22);"></span>
+            </div>
+            <div style="display:inline-flex;gap:10px;align-items:center;">
+                <span class="subtitle" id="ts-stats"></span>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-save-png-btn" title="Download time-series chart as PNG">Save PNG</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="ts-fullscreen-btn" title="Toggle fullscreen plot view (Esc to exit)">⛶ Fullscreen</button>
+            </div>
+        </div>
+        <div id="ts-options-panel" class="plot-options-panel">
+            <label class="opt-group">Y min <input type="number" step="any" id="opt-ymin" class="opt-input" placeholder="auto"></label>
+            <label class="opt-group">Y max <input type="number" step="any" id="opt-ymax" class="opt-input" placeholder="auto"></label>
+            <label class="opt-group">Scale
+                <select id="opt-yscale" class="pill-select">
+                    <option value="linear" selected>Linear</option>
+                    <option value="log">Log10</option>
+                </select>
+            </label>
+            <label class="opt-group">Grid
+                <select id="opt-grid" class="pill-select">
+                    <option value="horiz" selected>Horizontal</option>
+                    <option value="both">Both</option>
+                    <option value="none">None</option>
+                </select>
+            </label>
+            <label class="opt-group">Style
+                <select id="opt-style" class="pill-select">
+                    <option value="area" selected>Area</option>
+                    <option value="line">Line</option>
+                    <option value="points">Points</option>
+                    <option value="line+points">Line + Points</option>
+                </select>
+            </label>
+            <label class="opt-group">Width
+                <select id="opt-linewidth" class="pill-select">
+                    <option value="1">1 px</option>
+                    <option value="2" selected>2 px</option>
+                    <option value="3">3 px</option>
+                </select>
+            </label>
+            <label class="opt-group">Ref line <input type="number" step="any" id="opt-refline" class="opt-input" placeholder="none" title="Draw a horizontal dashed reference/threshold line"></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="opt-reset-btn" title="Reset plot options to defaults">Reset Options</button>
+        </div>
+        <div class="canvas-wrap">
+            <canvas id="ts-canvas" style="width:100%;height:580px;display:block;border-radius:10px;background:rgba(15,23,42,0.025);border:1px solid var(--border-soft);cursor:crosshair;user-select:none;"></canvas>
+            <div id="ts-tooltip" class="hover-tooltip"></div>
+        </div>
+        <div class="subtitle" style="margin-top:8px;font-size:11px;">Tip: Drag on the plot to zoom time; drag on the left Y-axis to scale Y; hold <strong>Ctrl + scroll</strong> to zoom (double-click to reset). Hovering syncs the cursor with the Map and Concentration Roses.</div>
+    </section>
+
+    <!-- Synced Campaign Route & Concentration Map (mobile campaigns with GPS) -->
+    <section class="card" id="viewer-map-card" style="display:none;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h2 style="margin:0;">Campaign Route &amp; Concentration Map</h2>
+            <div style="display:inline-flex;gap:10px;align-items:center;">
+                <div id="viewer-map-legend" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);"></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="map-fullscreen-btn" title="Toggle fullscreen map view (Esc to exit)">⛶ Fullscreen</button>
+            </div>
+        </div>
+        <div id="viewer-map-container">
+            <div id="viewer-map"></div>
+            <canvas id="viewer-map-fallback"></canvas>
+        </div>
+    </section>
+
+    <!-- Wind & Concentration Roses Card -->
+    <section class="card" id="roses-card" style="display:none;">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div>
+                <h2 style="margin:0;">Wind &amp; Concentration Roses</h2>
+                <div class="subtitle" id="roses-subtitle" style="font-size:0.8rem;margin-top:2px;"></div>
+            </div>
+            <div id="roses-controls" style="display:inline-flex;gap:8px;align-items:center;">
+                <select id="rose-sectors-sel" class="pill-select" title="Compass sectors">
+                    <option value="8">8 sectors</option>
+                    <option value="16" selected>16 sectors</option>
+                    <option value="32">32 sectors</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-sm" id="roses-save-png-btn" title="Download all Roses as PNG">Save PNG</button>
+            </div>
+        </div>
+        <div id="roses-empty-msg" class="subtitle" style="display:none;padding:12px 14px;background:var(--surface-alt);border:1px dashed var(--border);border-radius:10px;font-size:0.84rem;">
+            No <code>wind_speed</code> / <code>wind_heading</code> data found in this CSV — Wind &amp; Concentration Roses require wind measurements.
+        </div>
+        <div class="roses-grid" id="roses-grid">
+            <div class="rose-panel">
+                <div style="font-weight:700;font-size:0.9rem;" id="concwind-title">Wind Rose with Concentration</div>
+                <div class="subtitle" style="font-size:0.78rem;margin-bottom:4px;" id="concwind-sub"></div>
+                <canvas id="concwind-canvas"></canvas>
+                <div id="concwind-legend" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:11px;color:var(--muted);margin-top:4px;"></div>
+                <div id="concwind-tooltip" class="hover-tooltip"></div>
+            </div>
+            <div class="rose-panel">
+                <div style="font-weight:700;font-size:0.9rem;" id="pollrose-title">Concentration Rose (Mean &amp; P95)</div>
+                <div class="subtitle" style="font-size:0.78rem;margin-bottom:4px;" id="pollrose-sub"></div>
+                <canvas id="pollrose-canvas"></canvas>
+                <div id="pollrose-legend" style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:4px;"></div>
+                <div id="pollrose-tooltip" class="hover-tooltip"></div>
+            </div>
+            <div class="rose-panel">
+                <div style="font-weight:700;font-size:0.9rem;" id="windrose-title">Wind Speed Rose</div>
+                <div class="subtitle" style="font-size:0.78rem;margin-bottom:4px;" id="windrose-sub"></div>
+                <canvas id="windrose-canvas"></canvas>
+                <div id="windrose-legend" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:11px;color:var(--muted);margin-top:4px;"></div>
+                <div id="windrose-tooltip" class="hover-tooltip"></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(() => {
+    'use strict';
+
+    const PALETTES = {
+        default: ['#19994E', '#68BB68', '#A7D866', '#D9EF8A', '#FFFEBA', '#FFDF88', '#FDAE61', '#F46D43', '#D82F2A'],
+        plasma: ['#0D0887', '#46039F', '#7201A8', '#9C179E', '#BD3786', '#D8576B', '#ED7953', '#FB9F3A', '#F0F921'],
+        turbo: ['#30123B', '#4662D7', '#36AAF9', '#1AE4B6', '#72FE5E', '#C8EF34', '#FABA39', '#F66B19', '#7A0403'],
+    };
+    const WIND_BINS = [
+        { lo: 0.2, hi: 1.0, label: '0.2–1 m/s', color: '#93c5fd' },
+        { lo: 1.0, hi: 2.0, label: '1–2 m/s', color: '#38bdf8' },
+        { lo: 2.0, hi: 4.0, label: '2–4 m/s', color: '#0284c7' },
+        { lo: 4.0, hi: 6.0, label: '4–6 m/s', color: '#f59e0b' },
+        { lo: 6.0, hi: Infinity, label: '>6 m/s', color: '#dc2626' },
+    ];
+    const CALM_THRESHOLD = 0.2;
+    const COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+
+    // State
+    const loadedFiles = []; // [{ name, data }]
+    let activeFileIdx = -1;
+    let currentData = null;
+
+    let tsSpecies = '';
+    let tsSpecies2 = '';
+    let tsSmoothSec = 0;
+    let tsShowRaw = true;
+    let tsPalette = 'turbo';
+    let tsClipP99 = false;
+    let tsAutoScaleY = false;
+    let tsShowNotes = true;
+    let roseSectors = 16;
+    let statsCollapsed = false;
+    let tsOptionsOpen = false;
+    let tsManualYMin = null;
+    let tsManualYMax = null;
+    let tsYScale = 'linear'; // 'linear' | 'log'
+    let tsGridMode = 'horiz'; // 'horiz' | 'both' | 'none'
+    let tsPlotStyle = 'area'; // 'area' | 'line' | 'points' | 'line+points'
+    let tsLineWidth = 2;
+    let tsRefLine = null;
+
+    let tsPoints = [];       // [{ t, v, lat, lon, ws, wh }]
+    let tsPointsSmooth = []; // [{ t, v }]
+    let tsPoints2 = [];
+    let tsPoints2Smooth = [];
+    let tsUnit = '';
+    let tsUnit2 = '';
+    let tsHoverIdx = -1;
+    let tsPlotBounds = null;
+    let tsZoomStartMs = null;
+    let tsZoomEndMs = null;
+    let tsCustomYMax = null;
+    let tsDragStartX = null;
+    let tsDragCurX = null;
+    let tsYDragStartY = null;
+    let tsYDragStartMax = null;
+
+    let viewerMap = null;
+    let viewerTrackGroup = null;
+    let viewerNotesGroup = null;
+    let viewerSyncMarker = null;
+    let fallbackMapBounds = null;
+
+    let concWindState = null;
+    let pollRoseState = null;
+    let windRoseState = null;
+
+    // DOM refs
+    const fileInput = document.getElementById('csv-file-input');
+    const openBtn = document.getElementById('open-csv-btn');
+    const emptyDropzone = document.getElementById('empty-dropzone');
+    const dropOverlay = document.getElementById('drop-overlay');
+    const fileSelect = document.getElementById('file-select');
+    const paletteSelect = document.getElementById('palette-select');
+    const titleEl = document.getElementById('ts-title');
+    const modeBadge = document.getElementById('mode-badge');
+    const overviewPills = document.getElementById('viewer-overview-pills');
+    const statsHeader = document.getElementById('viewer-stats-header');
+    const statsToggleBtn = document.getElementById('stats-toggle-btn');
+    const statsWrap = document.getElementById('viewer-stats-wrap');
+    const statsTbody = document.getElementById('viewer-stats-tbody');
+
+    const tsCard = document.getElementById('timeseries-card');
+    const tsCanvas = document.getElementById('ts-canvas');
+    const tsTooltip = document.getElementById('ts-tooltip');
+    const tsSpeciesPills = document.getElementById('ts-species-pills');
+    const tsSpecies2Sel = document.getElementById('ts-species-2');
+    const tsSmoothSel = document.getElementById('ts-smooth-sel');
+    const tsShowRawBtn = document.getElementById('ts-show-raw-btn');
+    const tsAutoScaleYBtn = document.getElementById('ts-autoscale-y-btn');
+    const tsClipP99Btn = document.getElementById('ts-clip-p99-btn');
+    const tsNotesBtn = document.getElementById('ts-notes-btn');
+    const tsOptionsBtn = document.getElementById('ts-options-btn');
+    const tsOptionsPanel = document.getElementById('ts-options-panel');
+    const optYMin = document.getElementById('opt-ymin');
+    const optYMax = document.getElementById('opt-ymax');
+    const optYScale = document.getElementById('opt-yscale');
+    const optGrid = document.getElementById('opt-grid');
+    const optStyle = document.getElementById('opt-style');
+    const optLineWidth = document.getElementById('opt-linewidth');
+    const optRefLine = document.getElementById('opt-refline');
+    const optResetBtn = document.getElementById('opt-reset-btn');
+    const tsZoomResetBtn = document.getElementById('ts-zoom-reset-btn');
+    const tsIntervalBadge = document.getElementById('ts-interval-badge');
+    const tsStatsEl = document.getElementById('ts-stats');
+    const tsSavePngBtn = document.getElementById('ts-save-png-btn');
+    const tsFullscreenBtn = document.getElementById('ts-fullscreen-btn');
+
+    const rosesCard = document.getElementById('roses-card');
+    const rosesSubtitle = document.getElementById('roses-subtitle');
+    const rosesControls = document.getElementById('roses-controls');
+    const rosesEmptyMsg = document.getElementById('roses-empty-msg');
+    const rosesGrid = document.getElementById('roses-grid');
+    const roseSectorsSel = document.getElementById('rose-sectors-sel');
+    const rosesSavePngBtn = document.getElementById('roses-save-png-btn');
+    const concWindCanvas = document.getElementById('concwind-canvas');
+    const concWindTitle = document.getElementById('concwind-title');
+    const concWindSub = document.getElementById('concwind-sub');
+    const concWindLegend = document.getElementById('concwind-legend');
+    const concWindTooltip = document.getElementById('concwind-tooltip');
+    const pollRoseCanvas = document.getElementById('pollrose-canvas');
+    const pollRoseTitle = document.getElementById('pollrose-title');
+    const pollRoseSub = document.getElementById('pollrose-sub');
+    const pollRoseLegend = document.getElementById('pollrose-legend');
+    const pollRoseTooltip = document.getElementById('pollrose-tooltip');
+    const windRoseCanvas = document.getElementById('windrose-canvas');
+    const windRoseTitle = document.getElementById('windrose-title');
+    const windRoseSub = document.getElementById('windrose-sub');
+    const windRoseLegend = document.getElementById('windrose-legend');
+    const windRoseTooltip = document.getElementById('windrose-tooltip');
+
+    const mapCard = document.getElementById('viewer-map-card');
+    const mapLegend = document.getElementById('viewer-map-legend');
+    const mapFullscreenBtn = document.getElementById('map-fullscreen-btn');
+    const mapDiv = document.getElementById('viewer-map');
+    const mapFallback = document.getElementById('viewer-map-fallback');
+
+    // --- Helpers ---
+    function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function formatVal(v) {
+        if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
+        const a = Math.abs(v);
+        if (a >= 1000) return v.toFixed(1);
+        if (a >= 10) return v.toFixed(2);
+        return v.toFixed(3);
+    }
+    function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        if (h > 0) return `${h}h ${m}m ${r}s`;
+        if (m > 0) return `${m}m ${r}s`;
+        return `${r}s`;
+    }
+    function compassDir(deg) {
+        return COMPASS_16[Math.floor(((deg % 360) + 360 + 11.25) / 22.5) % 16];
+    }
+    function haversineM(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+        const dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+    function hexToRgb(hex) {
+        const h = hex.replace('#', '');
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    function colorForRatio(ratio, palKey = tsPalette) {
+        const pal = PALETTES[palKey] || PALETTES.turbo;
+        const r = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0));
+        const scaled = r * (pal.length - 1);
+        const idx = Math.min(pal.length - 2, Math.floor(scaled));
+        const frac = scaled - idx;
+        const c1 = hexToRgb(pal[idx]);
+        const c2 = hexToRgb(pal[idx + 1]);
+        const cr = Math.round(c1[0] + (c2[0] - c1[0]) * frac);
+        const cg = Math.round(c1[1] + (c2[1] - c1[1]) * frac);
+        const cb = Math.round(c1[2] + (c2[2] - c1[2]) * frac);
+        return `rgb(${cr},${cg},${cb})`;
+    }
+    function findNearestIdx(pts, targetMs) {
+        if (!pts.length) return -1;
+        let lo = 0, hi = pts.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (pts[mid].t < targetMs) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0 && Math.abs(pts[lo - 1].t - targetMs) < Math.abs(pts[lo].t - targetMs)) return lo - 1;
+        return lo;
+    }
+    function rollingMeanTime(pts, windowSec) {
+        if (!pts.length || windowSec <= 0) return pts;
+        const halfMs = windowSec * 500;
+        const out = new Array(pts.length);
+        let left = 0, right = 0, sum = 0, cnt = 0;
+        for (let i = 0; i < pts.length; i++) {
+            const t = pts[i].t;
+            while (right < pts.length && pts[right].t <= t + halfMs) {
+                sum += pts[right].v; cnt++; right++;
+            }
+            while (left < right && pts[left].t < t - halfMs) {
+                sum -= pts[left].v; cnt--; left++;
+            }
+            out[i] = { t, v: cnt > 0 ? sum / cnt : pts[i].v };
+        }
+        return out;
+    }
+    function percentileSorted(sorted, p) {
+        if (!sorted.length) return NaN;
+        const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)));
+        return sorted[idx];
+    }
+
+    // --- Fast RFC-4180 CSV parser ---
+    function parseCsvLine(line) {
+        const cols = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQ) {
+                if (ch === '"') {
+                    if (line[i + 1] === '"') { cur += '"'; i++; }
+                    else inQ = false;
+                } else cur += ch;
+            } else {
+                if (ch === ',') { cols.push(cur); cur = ''; }
+                else if (ch === '"') inQ = true;
+                else cur += ch;
+            }
+        }
+        cols.push(cur);
+        return cols;
+    }
+
+    function parseCampaignCsv(text, fileName) {
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+        let headerIdx = -1;
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].trim()) { headerIdx = i; break; }
+        }
+        if (headerIdx < 0) throw new Error('CSV file is empty.');
+
+        const headers = parseCsvLine(lines[headerIdx]).map(h => h.trim().toLowerCase());
+        const idxOf = (name) => headers.indexOf(name);
+        const iDt = idxOf('datetime');
+        const iType = idxOf('type');
+        const iConc = idxOf('concentration');
+        const iUnit = idxOf('unit');
+        const iLat = idxOf('latitude');
+        const iLon = idxOf('longitude');
+        const iWs = idxOf('wind_speed');
+        const iWh = idxOf('wind_heading');
+        if (iDt < 0 || iType < 0 || iConc < 0) {
+            throw new Error(`Expected EnvBike CSV columns (datetime, type, concentration), got: ${headers.join(', ')}`);
+        }
+
+        const speciesMap = new Map(); // sp -> { unit, pts: [] }
+        const notes = [];
+        const windBySec = new Map();
+        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        let minT = Infinity, maxT = -Infinity;
+
+        for (let i = headerIdx + 1; i < lines.length; i++) {
+            const raw = lines[i];
+            if (!raw || !raw.trim()) continue;
+            const c = parseCsvLine(raw);
+            const dtStr = (c[iDt] || '').trim();
+            const type = (c[iType] || '').trim();
+            if (!dtStr || !type) continue;
+            const t = Date.parse(dtStr);
+            if (!Number.isFinite(t)) continue;
+
+            const lat = iLat >= 0 && c[iLat] !== '' ? parseFloat(c[iLat]) : NaN;
+            const lon = iLon >= 0 && c[iLon] !== '' ? parseFloat(c[iLon]) : NaN;
+            const validGps = Number.isFinite(lat) && Number.isFinite(lon) && !(lat === 0 && lon === 0);
+
+            if (type.startsWith('NOTE:')) {
+                notes.push({
+                    t,
+                    label: type.slice(5).trim() || 'Note',
+                    note: (c[iConc] || '').trim(),
+                    lat: validGps ? lat : NaN,
+                    lon: validGps ? lon : NaN,
+                });
+                continue;
+            }
+
+            const v = parseFloat(c[iConc]);
+            if (!Number.isFinite(v)) continue;
+            const unit = iUnit >= 0 ? (c[iUnit] || '').trim() : '';
+            const ws = iWs >= 0 && c[iWs] !== '' ? parseFloat(c[iWs]) : NaN;
+            const wh = iWh >= 0 && c[iWh] !== '' ? ((parseFloat(c[iWh]) % 360) + 360) % 360 : NaN;
+
+            let entry = speciesMap.get(type);
+            if (!entry) {
+                entry = { name: type, unit, pts: [] };
+                speciesMap.set(type, entry);
+            } else if (!entry.unit && unit) {
+                entry.unit = unit;
+            }
+            entry.pts.push({
+                t, v,
+                lat: validGps ? lat : NaN,
+                lon: validGps ? lon : NaN,
+                ws: Number.isFinite(ws) ? ws : NaN,
+                wh: Number.isFinite(wh) ? wh : NaN,
+            });
+
+            if (t < minT) minT = t;
+            if (t > maxT) maxT = t;
+            if (validGps) {
+                if (lat < minLat) minLat = lat;
+                if (lat > maxLat) maxLat = lat;
+                if (lon < minLon) minLon = lon;
+                if (lon > maxLon) maxLon = lon;
+            }
+            if (Number.isFinite(ws) && Number.isFinite(wh)) {
+                const secKey = dtStr.slice(0, 19);
+                if (!windBySec.has(secKey)) windBySec.set(secKey, { ws, wh });
+            }
+        }
+
+        if (!speciesMap.size) throw new Error('No measurement rows found in CSV.');
+
+        const speciesList = [];
+        const statsList = [];
+        for (const [name, entry] of speciesMap.entries()) {
+            entry.pts.sort((a, b) => a.t - b.t);
+            const vals = entry.pts.map(p => p.v).sort((a, b) => a - b);
+            let sum = 0;
+            for (const x of vals) sum += x;
+            // Median sampling interval
+            let intervalS = null;
+            if (entry.pts.length >= 2) {
+                const diffs = [];
+                for (let k = 1; k < Math.min(entry.pts.length, 400); k++) {
+                    const d = (entry.pts[k].t - entry.pts[k - 1].t) / 1000;
+                    if (d > 0 && d < 600) diffs.push(d);
+                }
+                if (diffs.length) {
+                    diffs.sort((a, b) => a - b);
+                    intervalS = Math.round(diffs[diffs.length >> 1] * 10) / 10;
+                }
+            }
+            entry.intervalS = intervalS;
+            speciesList.push(name);
+            statsList.push({
+                type: name,
+                unit: entry.unit,
+                count: vals.length,
+                min: vals[0],
+                mean: sum / vals.length,
+                median: percentileSorted(vals, 0.5),
+                p95: percentileSorted(vals, 0.95),
+                max: vals[vals.length - 1],
+            });
+        }
+
+        const hasGps = Number.isFinite(minLat) && Number.isFinite(maxLat);
+        const spanM = hasGps ? haversineM(minLat, minLon, maxLat, maxLon) : 0;
+        const isMobile = spanM > 30;
+        const durationS = (Number.isFinite(minT) && Number.isFinite(maxT)) ? Math.max(0, (maxT - minT) / 1000) : 0;
+
+        let distanceKm = 0;
+        if (isMobile) {
+            for (const entry of speciesMap.values()) {
+                let prev = null, distM = 0;
+                for (const p of entry.pts) {
+                    if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) {
+                        if (prev) {
+                            const step = haversineM(prev.lat, prev.lon, p.lat, p.lon);
+                            if (step >= 1.0) { distM += step; prev = p; }
+                        } else prev = p;
+                    }
+                }
+                if (distM > 0) { distanceKm = distM / 1000; break; }
+            }
+        }
+        const avgSpeedKmh = (isMobile && durationS > 0) ? (distanceKm / (durationS / 3600)) : 0;
+        const allWinds = Array.from(windBySec.values());
+
+        return {
+            name: fileName.replace(/\.csv$/i, ''),
+            fileName,
+            speciesMap,
+            speciesList,
+            statsList,
+            notes,
+            allWinds,
+            hasGps,
+            isMobile,
+            startMs: minT,
+            endMs: maxT,
+            durationS,
+            distanceKm,
+            avgSpeedKmh,
+        };
+    }
+
+    // --- File loading & drag-and-drop ---
+    async function handleFiles(fileList) {
+        if (!fileList || !fileList.length) return;
+        for (const f of fileList) {
+            try {
+                const text = await f.text();
+                const data = parseCampaignCsv(text, f.name);
+                const existingIdx = loadedFiles.findIndex(x => x.name === f.name);
+                if (existingIdx >= 0) {
+                    loadedFiles[existingIdx] = { name: f.name, data };
+                    activeFileIdx = existingIdx;
+                } else {
+                    loadedFiles.push({ name: f.name, data });
+                    activeFileIdx = loadedFiles.length - 1;
+                }
+            } catch (err) {
+                alert(`Could not load ${f.name}:\n${err.message}`);
+            }
+        }
+        syncFileSelect();
+        if (activeFileIdx >= 0) activateCampaign(loadedFiles[activeFileIdx].data);
+    }
+
+    function syncFileSelect() {
+        if (loadedFiles.length > 1) {
+            fileSelect.style.display = '';
+            fileSelect.innerHTML = loadedFiles.map((f, i) => `<option value="${i}">${escapeHtml(f.name)}</option>`).join('');
+            fileSelect.value = String(activeFileIdx);
+        } else {
+            fileSelect.style.display = 'none';
+        }
+    }
+
+    openBtn.addEventListener('click', () => fileInput.click());
+    emptyDropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+        fileInput.value = '';
+    });
+    fileSelect.addEventListener('change', () => {
+        const idx = parseInt(fileSelect.value, 10);
+        if (idx >= 0 && idx < loadedFiles.length) {
+            activeFileIdx = idx;
+            activateCampaign(loadedFiles[idx].data);
+        }
+    });
+
+    let dragDepth = 0;
+    window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.add('show');
+        emptyDropzone.classList.add('dragover');
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+            dropOverlay.classList.remove('show');
+            emptyDropzone.classList.remove('dragover');
+        }
+    });
+    window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.remove('show');
+        emptyDropzone.classList.remove('dragover');
+        if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+    });
+
+    // --- Activate campaign ---
+    function activateCampaign(data) {
+        currentData = data;
+        emptyDropzone.style.display = 'none';
+        tsCard.style.display = '';
+
+        titleEl.textContent = data.name;
+        modeBadge.textContent = data.isMobile ? 'Mobile (GPS)' : 'Static';
+        modeBadge.style.display = '';
+
+        // Overview chips
+        const chips = [
+            { label: 'Start', val: new Date(data.startMs).toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) },
+            { label: 'Duration', val: formatDuration(data.durationS) },
+        ];
+        if (data.isMobile && data.distanceKm > 0) {
+            chips.push({ label: 'Distance', val: `${data.distanceKm.toFixed(2)} km` });
+            if (data.avgSpeedKmh > 0) chips.push({ label: 'Avg Speed', val: `${data.avgSpeedKmh.toFixed(1)} km/h` });
+        }
+        chips.push({ label: 'Species', val: String(data.speciesList.length) });
+        if (data.allWinds.length) chips.push({ label: 'Wind Samples', val: String(data.allWinds.length) });
+        if (data.notes.length) chips.push({ label: 'Notes', val: String(data.notes.length) });
+
+        overviewPills.innerHTML = chips.map(c =>
+            `<div class="viewer-metric-chip"><span class="vm-label">${escapeHtml(c.label)}</span><span class="vm-val">${escapeHtml(c.val)}</span></div>`
+        ).join('');
+        overviewPills.style.display = 'flex';
+
+        if (!tsSpecies || !data.speciesMap.has(tsSpecies)) tsSpecies = data.speciesList[0];
+        if (tsSpecies2 && (!data.speciesMap.has(tsSpecies2) || tsSpecies2 === tsSpecies)) tsSpecies2 = '';
+
+        resetZoom();
+        renderSpeciesPills();
+        renderCompareSelect();
+        renderStatsTable();
+        selectActiveSeriesData();
+        syncControlButtons();
+
+        // Roses card
+        rosesCard.style.display = '';
+        if (data.allWinds.length) {
+            rosesControls.style.display = 'inline-flex';
+            rosesEmptyMsg.style.display = 'none';
+            rosesGrid.style.display = 'grid';
+            rosesSubtitle.textContent = data.isMobile
+                ? 'Directional breakdown of concentrations & wind across this campaign.'
+                : 'Static campaign directional analysis — highlights which wind direction high concentrations arrive from.';
+        } else {
+            rosesControls.style.display = 'none';
+            rosesEmptyMsg.style.display = 'block';
+            rosesGrid.style.display = 'none';
+            rosesSubtitle.textContent = '';
+        }
+
+        // Map card
+        if (data.isMobile && data.hasGps) {
+            mapCard.style.display = '';
+        } else {
+            mapCard.style.display = 'none';
+        }
+
+        drawAll(true);
+    }
+
+    function selectActiveSeriesData() {
+        if (!currentData) return;
+        const e1 = currentData.speciesMap.get(tsSpecies);
+        tsPoints = e1 ? e1.pts : [];
+        tsUnit = e1 ? e1.unit : '';
+        tsPointsSmooth = tsSmoothSec > 0 ? rollingMeanTime(tsPoints, tsSmoothSec) : tsPoints;
+
+        const e2 = (tsSpecies2 && tsSpecies2 !== tsSpecies) ? currentData.speciesMap.get(tsSpecies2) : null;
+        tsPoints2 = e2 ? e2.pts : [];
+        tsUnit2 = e2 ? e2.unit : '';
+        tsPoints2Smooth = (e2 && tsSmoothSec > 0) ? rollingMeanTime(tsPoints2, tsSmoothSec) : tsPoints2;
+
+        if (e1 && e1.intervalS !== null) {
+            tsIntervalBadge.textContent = `Interval: ${e1.intervalS}s`;
+            tsIntervalBadge.style.display = '';
+        } else {
+            tsIntervalBadge.style.display = 'none';
+        }
+    }
+
+    function renderSpeciesPills() {
+        if (!currentData) return;
+        tsSpeciesPills.innerHTML = currentData.speciesList.map(sp =>
+            `<button type="button" class="viewer-species-btn${sp === tsSpecies ? ' active' : ''}" data-sp="${escapeHtml(sp)}">${escapeHtml(sp)}</button>`
+        ).join('');
+        tsSpeciesPills.querySelectorAll('.viewer-species-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchSpecies(btn.dataset.sp));
+        });
+    }
+
+    function renderCompareSelect() {
+        if (!currentData) return;
+        const others = currentData.speciesList.filter(sp => sp !== tsSpecies);
+        tsSpecies2Sel.innerHTML = ['<option value="">Compare: None</option>']
+            .concat(others.map(sp => `<option value="${escapeHtml(sp)}">Compare: ${escapeHtml(sp)}</option>`))
+            .join('');
+        if (tsSpecies2 && !others.includes(tsSpecies2)) tsSpecies2 = '';
+        tsSpecies2Sel.value = tsSpecies2;
+    }
+
+    function renderStatsTable() {
+        if (!currentData || !currentData.statsList.length) {
+            statsHeader.style.display = 'none';
+            statsWrap.style.display = 'none';
+            return;
+        }
+        statsHeader.style.display = 'flex';
+        const n = currentData.statsList.length;
+        statsToggleBtn.textContent = `Summary Statistics (${n}) ${statsCollapsed ? '▸' : '▾'}`;
+        statsToggleBtn.setAttribute('aria-expanded', String(!statsCollapsed));
+        statsWrap.style.display = statsCollapsed ? 'none' : '';
+        statsTbody.innerHTML = currentData.statsList.map(st => {
+            const u = st.unit ? ` <span class="subtitle" style="font-size:11px;">${escapeHtml(st.unit)}</span>` : '';
+            return `<tr class="viewer-stat-row${st.type === tsSpecies ? ' active' : ''}" data-species="${escapeHtml(st.type)}">
+                <td><strong>${escapeHtml(st.type)}</strong>${u}</td>
+                <td>${formatVal(st.min)}</td>
+                <td>${formatVal(st.mean)}</td>
+                <td>${formatVal(st.median)}</td>
+                <td>${formatVal(st.p95)}</td>
+                <td>${formatVal(st.max)}</td>
+                <td class="subtitle">${st.count}</td>
+            </tr>`;
+        }).join('');
+        statsTbody.querySelectorAll('.viewer-stat-row').forEach(row => {
+            row.addEventListener('click', () => switchSpecies(row.dataset.species));
+        });
+    }
+
+    function switchSpecies(sp) {
+        if (!sp || sp === tsSpecies || !currentData?.speciesMap.has(sp)) return;
+        tsSpecies = sp;
+        tsCustomYMax = null;
+        tsHoverIdx = -1;
+        renderSpeciesPills();
+        renderCompareSelect();
+        renderStatsTable();
+        selectActiveSeriesData();
+        syncControlButtons();
+        drawAll(false);
+    }
+
+    function resetZoom() {
+        tsZoomStartMs = null;
+        tsZoomEndMs = null;
+        tsCustomYMax = null;
+        syncControlButtons();
+    }
+
+    function syncControlButtons() {
+        const zoomed = (tsZoomStartMs !== null && tsZoomEndMs !== null) || tsCustomYMax !== null;
+        tsZoomResetBtn.style.display = zoomed ? '' : 'none';
+        tsAutoScaleYBtn.classList.toggle('btn-primary', tsAutoScaleY);
+        tsAutoScaleYBtn.classList.toggle('btn-ghost', !tsAutoScaleY);
+        tsClipP99Btn.classList.toggle('btn-primary', tsClipP99);
+        tsClipP99Btn.classList.toggle('btn-ghost', !tsClipP99);
+        tsNotesBtn.classList.toggle('btn-primary', tsShowNotes);
+        tsNotesBtn.classList.toggle('btn-ghost', !tsShowNotes);
+        tsNotesBtn.style.display = (currentData && currentData.notes.length) ? '' : 'none';
+        tsShowRawBtn.style.display = tsSmoothSec > 0 ? '' : 'none';
+        tsShowRawBtn.classList.toggle('btn-primary', tsShowRaw);
+        tsShowRawBtn.classList.toggle('btn-ghost', !tsShowRaw);
+        const hasCustomOpt = tsManualYMin !== null || tsManualYMax !== null || tsYScale !== 'linear'
+            || tsGridMode !== 'horiz' || tsPlotStyle !== 'area' || tsLineWidth !== 2 || tsRefLine !== null;
+        tsOptionsBtn.classList.toggle('btn-primary', tsOptionsOpen || hasCustomOpt);
+        tsOptionsBtn.classList.toggle('btn-ghost', !tsOptionsOpen && !hasCustomOpt);
+        tsOptionsBtn.textContent = tsOptionsOpen ? 'Options ▴' : 'Options ▾';
+        tsOptionsPanel.classList.toggle('open', tsOptionsOpen);
+    }
+
+    statsToggleBtn.addEventListener('click', () => {
+        statsCollapsed = !statsCollapsed;
+        renderStatsTable();
+    });
+    tsOptionsBtn.addEventListener('click', () => {
+        tsOptionsOpen = !tsOptionsOpen;
+        syncControlButtons();
+    });
+    function parseOptionalNum(val) {
+        const s = String(val ?? '').trim();
+        if (!s) return null;
+        const n = parseFloat(s);
+        return Number.isFinite(n) ? n : null;
+    }
+    optYMin.addEventListener('input', () => {
+        tsManualYMin = parseOptionalNum(optYMin.value);
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optYMax.addEventListener('input', () => {
+        tsManualYMax = parseOptionalNum(optYMax.value);
+        if (tsManualYMax !== null) tsCustomYMax = null;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optYScale.addEventListener('change', () => {
+        tsYScale = optYScale.value === 'log' ? 'log' : 'linear';
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optGrid.addEventListener('change', () => {
+        tsGridMode = optGrid.value;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optStyle.addEventListener('change', () => {
+        tsPlotStyle = optStyle.value;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optLineWidth.addEventListener('change', () => {
+        tsLineWidth = parseFloat(optLineWidth.value) || 2;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optRefLine.addEventListener('input', () => {
+        tsRefLine = parseOptionalNum(optRefLine.value);
+        syncControlButtons();
+        drawTimeseries();
+    });
+    optResetBtn.addEventListener('click', () => {
+        tsManualYMin = null; tsManualYMax = null; tsCustomYMax = null;
+        tsYScale = 'linear'; tsGridMode = 'horiz'; tsPlotStyle = 'area';
+        tsLineWidth = 2; tsRefLine = null;
+        optYMin.value = ''; optYMax.value = ''; optRefLine.value = '';
+        optYScale.value = 'linear'; optGrid.value = 'horiz';
+        optStyle.value = 'area'; optLineWidth.value = '2';
+        syncControlButtons();
+        drawTimeseries();
+    });
+
+    // Control listeners
+    tsSpecies2Sel.addEventListener('change', () => {
+        tsSpecies2 = tsSpecies2Sel.value;
+        tsCustomYMax = null;
+        selectActiveSeriesData();
+        syncControlButtons();
+        drawTimeseries();
+    });
+    tsSmoothSel.addEventListener('change', () => {
+        tsSmoothSec = parseFloat(tsSmoothSel.value) || 0;
+        selectActiveSeriesData();
+        syncControlButtons();
+        drawTimeseries();
+    });
+    tsShowRawBtn.addEventListener('click', () => {
+        tsShowRaw = !tsShowRaw;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    paletteSelect.addEventListener('change', () => {
+        tsPalette = paletteSelect.value;
+        if (currentData) {
+            drawRoses();
+            renderMap(false);
+        }
+    });
+    tsAutoScaleYBtn.addEventListener('click', () => {
+        tsAutoScaleY = !tsAutoScaleY;
+        tsCustomYMax = null;
+        syncControlButtons();
+        drawTimeseries();
+    });
+    tsClipP99Btn.addEventListener('click', () => {
+        tsClipP99 = !tsClipP99;
+        if (tsClipP99) tsCustomYMax = null;
+        syncControlButtons();
+        drawAll(false);
+    });
+    tsNotesBtn.addEventListener('click', () => {
+        tsShowNotes = !tsShowNotes;
+        syncControlButtons();
+        drawTimeseries();
+        renderMap(false);
+    });
+    tsZoomResetBtn.addEventListener('click', () => {
+        resetZoom();
+        drawTimeseries();
+    });
+    roseSectorsSel.addEventListener('change', () => {
+        roseSectors = parseInt(roseSectorsSel.value, 10) || 16;
+        drawRoses();
+    });
+
+    // Save PNG buttons
+    tsSavePngBtn.addEventListener('click', () => {
+        if (!currentData) return;
+        const prevHover = tsHoverIdx;
+        tsHoverIdx = -1;
+        drawTimeseries();
+        const a = document.createElement('a');
+        a.download = `${currentData.name}_${tsSpecies}_timeseries.png`;
+        a.href = tsCanvas.toDataURL('image/png');
+        a.click();
+        tsHoverIdx = prevHover;
+        drawTimeseries();
+    });
+    rosesSavePngBtn.addEventListener('click', () => {
+        if (!currentData) return;
+        const panels = [
+            { canvas: concWindCanvas, title: concWindTitle.textContent },
+            { canvas: pollRoseCanvas, title: pollRoseTitle.textContent },
+            { canvas: windRoseCanvas, title: windRoseTitle.textContent },
+        ];
+        const gap = 24;
+        const totalW = panels.reduce((acc, p) => acc + p.canvas.width, 0) + gap * (panels.length + 1);
+        const maxH = Math.max(...panels.map(p => p.canvas.height));
+        const out = document.createElement('canvas');
+        out.width = totalW;
+        out.height = maxH + 80;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        let xOff = gap;
+        for (const p of panels) {
+            ctx.fillText(p.title, xOff + p.canvas.width / 2, 40);
+            ctx.drawImage(p.canvas, xOff, 60);
+            xOff += p.canvas.width + gap;
+        }
+        const a = document.createElement('a');
+        a.download = `${currentData.name}_${tsSpecies}_roses.png`;
+        a.href = out.toDataURL('image/png');
+        a.click();
+    });
+
+    function drawAll(fitMap = false) {
+        drawTimeseries();
+        if (currentData?.allWinds.length) drawRoses();
+        if (currentData?.isMobile && currentData?.hasGps) renderMap(fitMap);
+    }
+
+    // =======================================================================
+    // 1. 60 FPS Interactive Time-Series Canvas (adapted from viewer.js)
+    // =======================================================================
+    function drawTimeseries() {
+        if (!currentData || !tsCanvas) return;
+        const rect = tsCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(320, Math.round(rect.width || 900));
+        const h = Math.max(320, Math.round(rect.height || 580));
+        if (tsCanvas.width !== w * dpr || tsCanvas.height !== h * dpr) {
+            tsCanvas.width = w * dpr;
+            tsCanvas.height = h * dpr;
+        }
+        const ctx = tsCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        if (!tsPoints.length) {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '13px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`No ${tsSpecies} data`, w / 2, h / 2);
+            return;
+        }
+
+        const fullStartMs = tsPoints[0].t;
+        const fullEndMs = Math.max(fullStartMs + 5000, tsPoints[tsPoints.length - 1].t);
+        const startMs = (tsZoomStartMs !== null && tsZoomEndMs !== null) ? tsZoomStartMs : fullStartMs;
+        const endMs = (tsZoomStartMs !== null && tsZoomEndMs !== null) ? tsZoomEndMs : fullEndMs;
+
+        const visRaw = tsPoints.filter(p => p.t >= startMs && p.t <= endMs);
+        const visDraw = tsPointsSmooth.filter(p => p.t >= startMs && p.t <= endMs);
+        const vis2Raw = tsPoints2.length ? tsPoints2.filter(p => p.t >= startMs && p.t <= endMs) : [];
+        const vis2Draw = tsPoints2Smooth.length ? tsPoints2Smooth.filter(p => p.t >= startMs && p.t <= endMs) : [];
+        const dualActive = vis2Raw.length > 0;
+
+        if (!visRaw.length) {
+            tsPlotBounds = { padL: 60, padR: 18, padT: 24, padB: 30, plotW: w - 78, plotH: h - 54, startMs, endMs, fullStartMs, fullEndMs, w, h };
+            ctx.fillStyle = '#64748b';
+            ctx.font = '13px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('No data in zoomed range (double-click to reset)', w / 2, h / 2);
+            return;
+        }
+
+        const showRawTrace = tsSmoothSec > 0 && tsShowRaw;
+        const scale1 = (tsSmoothSec > 0 && !tsShowRaw) ? visDraw : visRaw;
+        const scale2 = (tsSmoothSec > 0 && !tsShowRaw) ? vis2Draw : vis2Raw;
+
+        let minV = Infinity, maxV = -Infinity;
+        for (const p of scale1) {
+            if (p.v < minV) minV = p.v;
+            if (p.v > maxV) maxV = p.v;
+        }
+        let rawMin = Infinity, rawMax = -Infinity, sumV = 0;
+        for (const p of visRaw) {
+            if (p.v < rawMin) rawMin = p.v;
+            if (p.v > rawMax) rawMax = p.v;
+            sumV += p.v;
+        }
+        const rawMean = sumV / visRaw.length;
+
+        let min2Raw = Infinity, max2Raw = -Infinity;
+        let useSharedScale = false;
+        if (dualActive) {
+            for (const p of scale2) {
+                if (p.v < min2Raw) min2Raw = p.v;
+                if (p.v > max2Raw) max2Raw = p.v;
+            }
+            const sameUnit = Boolean(tsUnit && tsUnit2 && tsUnit.trim().toLowerCase() === tsUnit2.trim().toLowerCase());
+            if (sameUnit) {
+                const combMin = Math.min(minV, min2Raw);
+                const combMax = Math.max(maxV, max2Raw);
+                const combSpan = Math.max(combMax - combMin, 1e-6);
+                const span1 = Math.max(maxV - minV, 1e-6);
+                const span2 = Math.max(max2Raw - min2Raw, 1e-6);
+                if (Math.min(span1, span2) / combSpan >= 0.12) useSharedScale = true;
+            }
+        }
+
+        const padL = 60, padR = (dualActive && !useSharedScale) ? 60 : 18, padT = 24, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        tsPlotBounds = { padL, padR, padT, padB, plotW, plotH, startMs, endMs, fullStartMs, fullEndMs, w, h };
+
+        const isLogY = tsYScale === 'log';
+        const autoFitY = tsAutoScaleY || dualActive;
+        if (useSharedScale) {
+            minV = Math.min(minV, min2Raw);
+            maxV = Math.max(maxV, max2Raw);
+        }
+
+        if (isLogY) {
+            let posMin = Infinity;
+            for (const p of scale1) { if (p.v > 0 && p.v < posMin) posMin = p.v; }
+            if (useSharedScale) { for (const p of scale2) { if (p.v > 0 && p.v < posMin) posMin = p.v; } }
+            if (!Number.isFinite(posMin)) posMin = 0.01;
+            minV = (tsManualYMin !== null && tsManualYMin > 0)
+                ? tsManualYMin
+                : Math.pow(10, Math.floor(Math.log10(posMin)));
+            if (tsManualYMax !== null && tsManualYMax > minV) {
+                maxV = tsManualYMax;
+            } else if (tsCustomYMax !== null && tsCustomYMax > minV) {
+                maxV = tsCustomYMax;
+            } else {
+                let topV = maxV;
+                if (tsClipP99 && scale1.length >= 5) {
+                    const src = useSharedScale ? scale1.map(p => p.v).concat(scale2.map(p => p.v)) : scale1.map(p => p.v);
+                    src.sort((a, b) => a - b);
+                    topV = Math.max(percentileSorted(src, 0.99), minV * 1.1);
+                }
+                maxV = Math.pow(10, Math.ceil(Math.log10(Math.max(topV, minV * 1.5))));
+            }
+        } else {
+            if (!autoFitY && tsManualYMin === null) {
+                minV = Math.min(minV, 0);
+                maxV = Math.max(maxV, 0);
+            }
+            if (tsClipP99 && tsManualYMax === null && tsCustomYMax === null && scale1.length >= 5) {
+                const src = useSharedScale ? scale1.map(p => p.v).concat(scale2.map(p => p.v)) : scale1.map(p => p.v);
+                src.sort((a, b) => a - b);
+                const p99 = percentileSorted(src, 0.99);
+                maxV = autoFitY ? Math.max(p99, minV) : Math.max(p99, 0);
+            }
+            if (tsManualYMin === null && tsManualYMax === null && tsCustomYMax === null) {
+                if (minV === maxV) {
+                    const pad = Math.max(Math.abs(minV) * 0.05, 0.1);
+                    minV -= pad; maxV += pad;
+                } else {
+                    const pad = (maxV - minV) * 0.08;
+                    minV -= pad; maxV += pad;
+                }
+            }
+            if (tsManualYMin !== null) minV = tsManualYMin;
+            if (tsManualYMax !== null) maxV = Math.max(tsManualYMax, minV + 1e-6);
+            else if (tsCustomYMax !== null && Number.isFinite(tsCustomYMax)) maxV = Math.max(tsCustomYMax, minV + 0.1);
+            if (maxV <= minV) maxV = minV + 1;
+        }
+        tsPlotBounds.yMaxUsed = maxV;
+
+        const spanMs = Math.max(1, endMs - startMs);
+        const xOf = (t) => padL + ((t - startMs) / spanMs) * plotW;
+        const logMinV = isLogY ? Math.log10(minV) : 0;
+        const logMaxV = isLogY ? Math.log10(Math.max(maxV, minV * 1.05)) : 1;
+        const yOf = isLogY
+            ? (v) => padT + (1 - (Math.log10(Math.max(v, minV)) - logMinV) / Math.max(1e-6, logMaxV - logMinV)) * plotH
+            : (v) => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
+        const ySpan = Math.abs(maxV - minV);
+        const fmtY = (val) => {
+            if (isLogY) return val >= 100 ? val.toFixed(0) : (val >= 1 ? val.toFixed(1) : (val >= 0.01 ? val.toFixed(2) : val.toExponential(0)));
+            return ySpan < 0.5 ? val.toFixed(3) : (ySpan < 5 ? val.toFixed(2) : (Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1)));
+        };
+
+        // Horizontal grid lines & Left Y labels
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = useSharedScale ? '#334155' : '#0284c7';
+        ctx.font = '11px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        const showHorizGrid = tsGridMode === 'horiz' || tsGridMode === 'both';
+        const showVertGrid = tsGridMode === 'both';
+        if (isLogY) {
+            const dMin = Math.floor(logMinV), dMax = Math.ceil(logMaxV);
+            const ticks = [];
+            if (dMax - dMin >= 1 && dMax - dMin <= 6) {
+                for (let d = dMin; d <= dMax; d++) {
+                    const v = Math.pow(10, d);
+                    if (v >= minV * 0.99 && v <= maxV * 1.01) ticks.push(v);
+                }
+            }
+            if (ticks.length < 2) {
+                for (let i = 0; i <= 4; i++) ticks.push(Math.pow(10, logMinV + (i / 4) * (logMaxV - logMinV)));
+            }
+            for (const val of ticks) {
+                const y = yOf(val);
+                if (showHorizGrid) {
+                    ctx.beginPath();
+                    ctx.moveTo(padL, y);
+                    ctx.lineTo(w - padR, y);
+                    ctx.stroke();
+                }
+                ctx.fillText(fmtY(val), padL - 8, y + 4);
+            }
+        } else {
+            for (let i = 0; i <= 4; i++) {
+                const frac = i / 4;
+                const y = padT + frac * plotH;
+                const val = maxV - frac * (maxV - minV);
+                if (showHorizGrid) {
+                    ctx.beginPath();
+                    ctx.moveTo(padL, y);
+                    ctx.lineTo(w - padR, y);
+                    ctx.stroke();
+                }
+                ctx.fillText(fmtY(val), padL - 8, y + 4);
+            }
+        }
+
+        // Zero line (single-species linear only)
+        const zeroY = isLogY ? (padT + plotH) : yOf(0);
+        if (!isLogY && !dualActive && zeroY >= padT - 1 && zeroY <= padT + plotH + 1) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.8)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padL, zeroY);
+            ctx.lineTo(w - padR, zeroY);
+            ctx.stroke();
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('0', padL - 8, zeroY + 4);
+            ctx.restore();
+        }
+
+        // Time axis labels (5 ticks) + optional vertical grid
+        const showSecs = spanMs <= 180000;
+        const fmtT = (ms) => new Date(ms).toLocaleTimeString([], showSecs
+            ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }
+            : { hour: '2-digit', minute: '2-digit', hour12: false });
+        ctx.font = '11px system-ui, sans-serif';
+        for (let i = 0; i <= 4; i++) {
+            const frac = i / 4;
+            const x = padL + frac * plotW;
+            if (showVertGrid && i > 0 && i < 4) {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, padT);
+                ctx.lineTo(x, padT + plotH);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = i === 0 ? 'left' : (i === 4 ? 'right' : 'center');
+            ctx.fillText(fmtT(startMs + frac * spanMs), x, h - 8);
+        }
+
+        // Optional horizontal reference / threshold line
+        if (tsRefLine !== null && (!isLogY || tsRefLine > 0)) {
+            const ry = yOf(tsRefLine);
+            if (ry >= padT && ry <= padT + plotH) {
+                ctx.save();
+                ctx.setLineDash([6, 4]);
+                ctx.strokeStyle = 'rgba(220, 38, 38, 0.85)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(padL, ry);
+                ctx.lineTo(w - padR, ry);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                const refLbl = `Ref: ${formatVal(tsRefLine)}${tsUnit ? ' ' + tsUnit : ''}`;
+                ctx.font = 'bold 10px system-ui, sans-serif';
+                const rw = ctx.measureText(refLbl).width + 10;
+                ctx.fillStyle = 'rgba(220, 38, 38, 0.9)';
+                ctx.fillRect(w - padR - rw - 4, Math.max(padT + 2, ry - 17), rw, 15);
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.fillText(refLbl, w - padR - rw / 2 - 4, Math.max(padT + 13, ry - 6));
+                ctx.restore();
+            }
+        }
+
+        // Field notes
+        if (tsShowNotes && currentData.notes.length) {
+            currentData.notes.forEach(n => {
+                if (n.t < startMs || n.t > endMs) return;
+                const nx = xOf(n.t);
+                ctx.save();
+                ctx.setLineDash([4, 3]);
+                ctx.strokeStyle = 'rgba(217, 119, 6, 0.85)';
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(nx, padT);
+                ctx.lineTo(nx, padT + plotH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                const tagTxt = n.label || 'Note';
+                ctx.font = 'bold 10px system-ui, sans-serif';
+                const tw = ctx.measureText(tagTxt).width + 10;
+                const bx = Math.min(Math.max(padL, nx - tw / 2), w - padR - tw);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(bx, 4, tw, 15);
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.fillText(tagTxt, bx + tw / 2, 15);
+                ctx.restore();
+            });
+        }
+
+        // Clipped plot traces
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, padT, plotW, plotH);
+        ctx.clip();
+
+        // Area fill under primary (single-species & Area style only)
+        const drawLines = tsPlotStyle !== 'points';
+        const drawDots = tsPlotStyle === 'points' || tsPlotStyle === 'line+points';
+        if (!dualActive && tsPlotStyle === 'area') {
+            const baseFillY = Math.min(padT + plotH, Math.max(padT, zeroY));
+            ctx.beginPath();
+            visDraw.forEach((p, idx) => {
+                const x = xOf(p.t), y = yOf(p.v);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(xOf(visDraw[visDraw.length - 1].t), baseFillY);
+            ctx.lineTo(xOf(visDraw[0].t), baseFillY);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(2, 132, 199, 0.09)';
+            ctx.fill();
+        }
+
+        // Faint raw trace if smoothing enabled and Show Raw is on
+        if (showRawTrace) {
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            visRaw.forEach((p, idx) => {
+                const x = xOf(p.t), y = yOf(p.v);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        // Primary trace
+        if (drawLines) {
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = tsLineWidth;
+            ctx.beginPath();
+            visDraw.forEach((p, idx) => {
+                const x = xOf(p.t), y = yOf(p.v);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+        if (drawDots) {
+            const dotR = Math.max(2, tsLineWidth + 0.6);
+            const dotStep = Math.max(1, Math.floor(visDraw.length / 2500));
+            ctx.fillStyle = '#0284c7';
+            for (let i = 0; i < visDraw.length; i += dotStep) {
+                const p = visDraw[i];
+                ctx.beginPath();
+                ctx.arc(xOf(p.t), yOf(p.v), dotR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Secondary compare trace
+        let y2Of = null;
+        if (dualActive) {
+            if (useSharedScale) {
+                y2Of = yOf;
+            } else {
+                let min2 = min2Raw, max2 = max2Raw;
+                if (tsClipP99 && scale2.length >= 5) {
+                    const s2 = scale2.map(p => p.v).sort((a, b) => a - b);
+                    max2 = Math.max(percentileSorted(s2, 0.99), min2);
+                }
+                const pad2 = min2 === max2 ? Math.max(Math.abs(min2) * 0.05, 0.1) : (max2 - min2) * 0.08;
+                min2 -= pad2; max2 += pad2;
+                y2Of = (v) => padT + (1 - (v - min2) / (max2 - min2)) * plotH;
+                tsPlotBounds.min2 = min2;
+                tsPlotBounds.max2 = max2;
+            }
+            if (showRawTrace) {
+                ctx.strokeStyle = 'rgba(124, 58, 237, 0.22)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                vis2Raw.forEach((p, idx) => {
+                    const x = xOf(p.t), y = y2Of(p.v);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+            if (drawLines) {
+                ctx.strokeStyle = '#7c3aed';
+                ctx.lineWidth = Math.max(1, tsLineWidth - 0.1);
+                ctx.beginPath();
+                vis2Draw.forEach((p, idx) => {
+                    const x = xOf(p.t), y = y2Of(p.v);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+            if (drawDots) {
+                const dotR = Math.max(2, tsLineWidth + 0.5);
+                const dotStep = Math.max(1, Math.floor(vis2Draw.length / 2500));
+                ctx.fillStyle = '#7c3aed';
+                for (let i = 0; i < vis2Draw.length; i += dotStep) {
+                    const p = vis2Draw[i];
+                    ctx.beginPath();
+                    ctx.arc(xOf(p.t), y2Of(p.v), dotR, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.restore();
+
+        // Right Y labels for independent dual axis
+        if (dualActive && !useSharedScale && tsPlotBounds.min2 !== undefined) {
+            const min2 = tsPlotBounds.min2, max2 = tsPlotBounds.max2;
+            const span2 = Math.abs(max2 - min2);
+            const fmtY2 = (val) => span2 < 0.5 ? val.toFixed(3) : (span2 < 5 ? val.toFixed(2) : (Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1)));
+            ctx.fillStyle = '#7c3aed';
+            ctx.font = '11px system-ui, sans-serif';
+            ctx.textAlign = 'left';
+            for (let i = 0; i <= 4; i++) {
+                const frac = i / 4;
+                const y = padT + frac * plotH;
+                const val = max2 - frac * (max2 - min2);
+                ctx.fillText(fmtY2(val), w - padR + 8, y + 4);
+            }
+        }
+
+        // Drag zoom selection box
+        if (tsDragStartX !== null && tsDragCurX !== null && Math.abs(tsDragCurX - tsDragStartX) > 4) {
+            const x1 = Math.max(padL, Math.min(tsDragStartX, tsDragCurX));
+            const x2 = Math.min(w - padR, Math.max(tsDragStartX, tsDragCurX));
+            ctx.fillStyle = 'rgba(2, 132, 199, 0.14)';
+            ctx.fillRect(x1, padT, x2 - x1, plotH);
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x1, padT, x2 - x1, plotH);
+        }
+
+        // Hover crosshair & dot
+        if (tsHoverIdx >= 0 && tsHoverIdx < tsPoints.length) {
+            const hp = tsPoints[tsHoverIdx];
+            if (hp.t >= startMs && hp.t <= endMs) {
+                const hx = xOf(hp.t);
+                const hy = yOf(tsPointsSmooth[tsHoverIdx].v);
+                ctx.save();
+                ctx.setLineDash([3, 3]);
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(hx, padT);
+                ctx.lineTo(hx, padT + plotH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                if (hy >= padT && hy <= padT + plotH) {
+                    ctx.beginPath();
+                    ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#0284c7';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                if (dualActive && y2Of) {
+                    const idx2 = findNearestIdx(tsPoints2Smooth, hp.t);
+                    if (idx2 >= 0 && Math.abs(tsPoints2Smooth[idx2].t - hp.t) <= 30000) {
+                        const hy2 = y2Of(tsPoints2Smooth[idx2].v);
+                        if (hy2 >= padT && hy2 <= padT + plotH) {
+                            ctx.beginPath();
+                            ctx.arc(hx, hy2, 4.5, 0, Math.PI * 2);
+                            ctx.fillStyle = '#7c3aed';
+                            ctx.fill();
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.lineWidth = 1.8;
+                            ctx.stroke();
+                        }
+                    }
+                }
+                ctx.restore();
+            }
+        }
+
+        const u = tsUnit ? ` ${tsUnit}` : '';
+        const scaleTag = dualActive ? (useSharedScale ? ' · shared Y' : ' · dual Y') : '';
+        tsStatsEl.textContent = `Min: ${formatVal(rawMin)}${u} · Mean: ${formatVal(rawMean)}${u} · Max: ${formatVal(rawMax)}${u}${scaleTag}`;
+    }
+
+    function showTsTooltip(idx, mouseX) {
+        if (idx < 0 || idx >= tsPoints.length) { tsTooltip.style.display = 'none'; return; }
+        const hp = tsPoints[idx];
+        const tStr = new Date(hp.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        const u = tsUnit ? ` ${tsUnit}` : '';
+        const lines = [`<strong>${tStr}</strong>`, `<span style="color:#7dd3fc;">●</span> ${escapeHtml(tsSpecies)}: <strong>${formatVal(hp.v)}</strong>${escapeHtml(u)}`];
+        if (tsSpecies2 && tsPoints2.length) {
+            const idx2 = findNearestIdx(tsPoints2, hp.t);
+            if (idx2 >= 0 && Math.abs(tsPoints2[idx2].t - hp.t) <= 30000) {
+                const u2 = tsUnit2 ? ` ${tsUnit2}` : '';
+                lines.push(`<span style="color:#c4b5fd;">●</span> ${escapeHtml(tsSpecies2)}: <strong>${formatVal(tsPoints2[idx2].v)}</strong>${escapeHtml(u2)}`);
+            }
+        }
+        if (Number.isFinite(hp.ws) && Number.isFinite(hp.wh)) {
+            lines.push(`<span style="color:#94a3b8;">Wind:</span> ${hp.ws.toFixed(1)} m/s @ ${hp.wh.toFixed(0)}° (${compassDir(hp.wh)})`);
+        }
+        tsTooltip.innerHTML = lines.join('<br>');
+        tsTooltip.style.display = 'block';
+        const rect = tsCanvas.getBoundingClientRect();
+        const px = typeof mouseX === 'number'
+            ? mouseX
+            : (tsPlotBounds ? tsPlotBounds.padL + ((hp.t - tsPlotBounds.startMs) / Math.max(1, tsPlotBounds.endMs - tsPlotBounds.startMs)) * tsPlotBounds.plotW : 20);
+        const leftPx = Math.min(Math.max(8, px + 14), Math.max(8, rect.width - tsTooltip.offsetWidth - 8));
+        tsTooltip.style.left = `${leftPx}px`;
+        tsTooltip.style.top = '10px';
+    }
+
+    function syncHoverFromIndex(idx, mouseX) {
+        tsHoverIdx = idx;
+        drawTimeseries();
+        showTsTooltip(idx, mouseX);
+        const hp = (idx >= 0 && idx < tsPoints.length) ? tsPoints[idx] : null;
+        // Sync map marker
+        updateMapSyncMarker(hp);
+        // Sync wind direction pointer on Concentration Roses
+        if (currentData?.allWinds.length) {
+            const deg = (hp && Number.isFinite(hp.wh)) ? hp.wh : null;
+            drawConcWindRose(deg);
+            drawPollutionRose(deg);
+        }
+    }
+
+    function clearHover() {
+        tsHoverIdx = -1;
+        tsTooltip.style.display = 'none';
+        drawTimeseries();
+        updateMapSyncMarker(null);
+        if (currentData?.allWinds.length) {
+            drawConcWindRose(null);
+            drawPollutionRose(null);
+        }
+    }
+
+    // Time-series mouse & wheel interactions (zoom X, drag Y, hover)
+    function zoomTimeseriesBy(factor, anchorFrac = 0.5) {
+        if (!tsPlotBounds) return;
+        const curStart = tsZoomStartMs !== null ? tsZoomStartMs : tsPlotBounds.fullStartMs;
+        const curEnd = tsZoomEndMs !== null ? tsZoomEndMs : tsPlotBounds.fullEndMs;
+        const curSpan = Math.max(2000, curEnd - curStart);
+        const fullSpan = Math.max(2000, tsPlotBounds.fullEndMs - tsPlotBounds.fullStartMs);
+        const newSpan = Math.min(fullSpan, Math.max(5000, curSpan * factor));
+        if (newSpan >= fullSpan * 0.99) {
+            tsZoomStartMs = null; tsZoomEndMs = null;
+        } else {
+            const anchorT = curStart + anchorFrac * curSpan;
+            let ns = anchorT - anchorFrac * newSpan;
+            let ne = ns + newSpan;
+            if (ns < tsPlotBounds.fullStartMs) { ns = tsPlotBounds.fullStartMs; ne = ns + newSpan; }
+            if (ne > tsPlotBounds.fullEndMs) { ne = tsPlotBounds.fullEndMs; ns = ne - newSpan; }
+            tsZoomStartMs = ns; tsZoomEndMs = ne;
+        }
+        syncControlButtons();
+        drawTimeseries();
+    }
+
+    tsCanvas.addEventListener('mousedown', (e) => {
+        if (!tsPlotBounds || e.button !== 0) return;
+        const rect = tsCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (x < tsPlotBounds.padL) {
+            tsYDragStartY = y;
+            tsYDragStartMax = tsPlotBounds.yMaxUsed;
+            tsCanvas.style.cursor = 'ns-resize';
+        } else if (x <= tsPlotBounds.w - tsPlotBounds.padR) {
+            tsDragStartX = x;
+            tsDragCurX = x;
+        }
+    });
+    window.addEventListener('mouseup', () => {
+        if (tsYDragStartY !== null) {
+            tsYDragStartY = null;
+            tsYDragStartMax = null;
+            tsCanvas.style.cursor = 'crosshair';
+        }
+        if (tsDragStartX !== null && tsDragCurX !== null && tsPlotBounds) {
+            if (Math.abs(tsDragCurX - tsDragStartX) > 10) {
+                const { padL, plotW, startMs, endMs } = tsPlotBounds;
+                const f1 = Math.max(0, Math.min(1, (Math.min(tsDragStartX, tsDragCurX) - padL) / plotW));
+                const f2 = Math.max(0, Math.min(1, (Math.max(tsDragStartX, tsDragCurX) - padL) / plotW));
+                if (f2 - f1 > 0.01) {
+                    const span = endMs - startMs;
+                    tsZoomStartMs = startMs + f1 * span;
+                    tsZoomEndMs = startMs + f2 * span;
+                    syncControlButtons();
+                }
+            }
+            tsDragStartX = null;
+            tsDragCurX = null;
+            drawTimeseries();
+        }
+    });
+    tsCanvas.addEventListener('mousemove', (e) => {
+        if (!tsPlotBounds || !tsPoints.length) return;
+        const rect = tsCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if (tsYDragStartY !== null && tsYDragStartMax !== null) {
+            const dy = y - tsYDragStartY;
+            const scale = Math.exp(dy * 0.008);
+            tsCustomYMax = Math.max(0.1, tsYDragStartMax * scale);
+            syncControlButtons();
+            drawTimeseries();
+            return;
+        }
+        if (tsDragStartX !== null) {
+            tsDragCurX = x;
+            drawTimeseries();
+            return;
+        }
+        tsCanvas.style.cursor = x < tsPlotBounds.padL ? 'ns-resize' : 'crosshair';
+        if (x < tsPlotBounds.padL || x > tsPlotBounds.w - tsPlotBounds.padR) {
+            if (tsHoverIdx !== -1) clearHover();
+            return;
+        }
+        const frac = (x - tsPlotBounds.padL) / Math.max(1, tsPlotBounds.plotW);
+        const targetMs = tsPlotBounds.startMs + frac * (tsPlotBounds.endMs - tsPlotBounds.startMs);
+        const idx = findNearestIdx(tsPoints, targetMs);
+        if (idx !== tsHoverIdx) syncHoverFromIndex(idx, x);
+        else showTsTooltip(idx, x);
+    });
+    tsCanvas.addEventListener('mouseleave', () => {
+        if (tsDragStartX === null && tsYDragStartY === null) clearHover();
+    });
+    tsCanvas.addEventListener('dblclick', () => {
+        resetZoom();
+        drawTimeseries();
+    });
+    tsCanvas.addEventListener('wheel', (e) => {
+        if (!tsPlotBounds) return;
+        if (!e.ctrlKey && !e.metaKey) return; // let normal wheel scroll the page
+        e.preventDefault();
+        const rect = tsCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        if (x < tsPlotBounds.padL) {
+            const factor = e.deltaY > 0 ? 1.18 : 0.85;
+            tsCustomYMax = Math.max(0.1, (tsCustomYMax ?? tsPlotBounds.yMaxUsed) * factor);
+            syncControlButtons();
+            drawTimeseries();
+        } else {
+            const frac = Math.max(0, Math.min(1, (x - tsPlotBounds.padL) / Math.max(1, tsPlotBounds.plotW)));
+            zoomTimeseriesBy(e.deltaY > 0 ? 1.25 : 0.78, frac);
+        }
+    }, { passive: false });
+
+    // =======================================================================
+    // 2. Interactive Wind Rose with Concentration, Concentration Rose & Wind Rose
+    // =======================================================================
+    function drawRoses() {
+        drawConcWindRose(null);
+        drawPollutionRose(null);
+        drawWindRose();
+    }
+
+    function setupRoseCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(280, Math.round(rect.width || 440));
+        const h = 400;
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        return { ctx, w, h, cx: w / 2, cy: h / 2 + 4, R: Math.min(w, h) * 0.39 };
+    }
+
+    function drawWindPointer(ctx, cx, cy, R, activeWindDeg) {
+        if (typeof activeWindDeg !== 'number' || !Number.isFinite(activeWindDeg)) return;
+        const rad = (activeWindDeg - 90) * Math.PI / 180;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawConcWindRose(activeWindDeg = null) {
+        if (!currentData) return;
+        const { ctx, cx, cy, R } = setupRoseCanvas(concWindCanvas);
+        const nSec = roseSectors;
+        const secDeg = 360 / nSec;
+        const paired = [];
+        let calmCnt = 0;
+
+        for (const p of tsPoints) {
+            if (!Number.isFinite(p.ws) || !Number.isFinite(p.wh)) continue;
+            if (p.ws < CALM_THRESHOLD) { calmCnt++; continue; }
+            paired.push(p);
+        }
+
+        const total = paired.length + calmCnt;
+        const u = tsUnit ? ` (${tsUnit})` : '';
+        concWindTitle.textContent = `Wind Rose with ${tsSpecies}${u}`;
+
+        if (!paired.length) {
+            drawPolarGrid(ctx, cx, cy, R, 0, v => `${v}%`);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('No paired non-calm wind + concentration samples', cx, cy);
+            concWindSub.textContent = calmCnt ? `All ${calmCnt} samples calm (<${CALM_THRESHOLD} m/s)` : '';
+            concWindLegend.innerHTML = '';
+            concWindState = null;
+            return;
+        }
+
+        const sortedVals = paired.map(p => p.v).sort((a, b) => a - b);
+        const vmin = sortedVals[0];
+        const vmaxRaw = sortedVals[sortedVals.length - 1];
+        const vmax = (tsClipP99 && sortedVals.length >= 5)
+            ? Math.max(vmin + 1e-6, percentileSorted(sortedVals, 0.99))
+            : Math.max(vmin + 1e-6, vmaxRaw);
+        const nBins = 5;
+        const step = (vmax - vmin) / nBins;
+        const bins = [];
+        for (let b = 0; b < nBins; b++) {
+            const lo = vmin + b * step;
+            const hi = b === nBins - 1 ? Infinity : vmin + (b + 1) * step;
+            const hiLabel = b === nBins - 1
+                ? (tsClipP99 && vmaxRaw > vmax ? `≥${formatVal(lo)}` : `${formatVal(lo)}–${formatVal(vmaxRaw)}`)
+                : `${formatVal(lo)}–${formatVal(hi)}`;
+            bins.push({
+                lo,
+                hi,
+                label: hiLabel,
+                color: colorForRatio((b + 0.5) / nBins),
+            });
+        }
+
+        const grid = Array.from({ length: nSec }, () => new Array(nBins).fill(0));
+        const secVals = Array.from({ length: nSec }, () => []);
+        for (const p of paired) {
+            const k = Math.floor(((p.wh + secDeg / 2) % 360) / secDeg) % nSec;
+            let bIdx = Math.floor((p.v - vmin) / step);
+            if (bIdx < 0) bIdx = 0;
+            if (bIdx >= nBins) bIdx = nBins - 1;
+            grid[k][bIdx]++;
+            secVals[k].push(p.v);
+        }
+
+        const secTotalsPct = grid.map(row => (row.reduce((a, b) => a + b, 0) / total) * 100);
+        const maxPct = Math.max(5, ...secTotalsPct);
+
+        drawPolarGrid(ctx, cx, cy, R, maxPct, v => `${v.toFixed(0)}%`);
+
+        const halfW = (secDeg * 0.43) * Math.PI / 180;
+        for (let k = 0; k < nSec; k++) {
+            const centerRad = (k * secDeg - 90) * Math.PI / 180;
+            let accPct = 0;
+            for (let b = 0; b < nBins; b++) {
+                const pct = (grid[k][b] / total) * 100;
+                if (pct <= 0) continue;
+                const r0 = (accPct / maxPct) * R;
+                const r1 = ((accPct + pct) / maxPct) * R;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r1, centerRad - halfW, centerRad + halfW);
+                ctx.arc(cx, cy, r0, centerRad + halfW, centerRad - halfW, true);
+                ctx.closePath();
+                ctx.fillStyle = bins[b].color;
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 0.7;
+                ctx.stroke();
+                accPct += pct;
+            }
+        }
+
+        drawWindPointer(ctx, cx, cy, R, activeWindDeg);
+
+        concWindSub.textContent = `Radius = wind frequency (%) · Stacked by ${tsSpecies} concentration${tsClipP99 ? ' (P99 scale)' : ''} · Calm: ${(100 * calmCnt / total).toFixed(1)}%`;
+        const unitSuffix = tsUnit ? ` ${escapeHtml(tsUnit)}` : '';
+        concWindLegend.innerHTML = bins.map((b, idx) =>
+            `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:${b.color};display:inline-block;"></span>${escapeHtml(b.label)}${idx === nBins - 1 ? unitSuffix : ''}</span>`
+        ).join('');
+
+        concWindState = { cx, cy, R, nSec, secDeg, grid, secTotalsPct, secVals, bins, total };
+    }
+
+    function drawPolarGrid(ctx, cx, cy, R, maxVal, ringFmt) {
+        ctx.save();
+        // Concentric rings
+        for (let i = 1; i <= 4; i++) {
+            const r = (R * i) / 4;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.strokeStyle = i === 4 ? '#cbd5e1' : '#e2e8f0';
+            ctx.lineWidth = i === 4 ? 1.2 : 1;
+            ctx.stroke();
+        }
+        // 8 compass spokes + labels
+        const labels = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < 8; i++) {
+            const deg = i * 45;
+            const rad = (deg - 90) * Math.PI / 180;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillText(labels[i], cx + Math.cos(rad) * (R + 15), cy + Math.sin(rad) * (R + 15));
+        }
+        // Ring value labels along SE axis (135 deg)
+        if (maxVal > 0) {
+            const lRad = (135 - 90) * Math.PI / 180;
+            ctx.font = '10px system-ui, sans-serif';
+            ctx.fillStyle = '#64748b';
+            for (let i = 1; i <= 4; i++) {
+                const r = (R * i) / 4;
+                ctx.fillText(ringFmt((maxVal * i) / 4), cx + Math.cos(lRad) * r + 8, cy + Math.sin(lRad) * r + 6);
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawPollutionRose(activeWindDeg = null) {
+        if (!currentData) return;
+        const { ctx, w, h, cx, cy, R } = setupRoseCanvas(pollRoseCanvas);
+        const nSec = roseSectors;
+        const secDeg = 360 / nSec;
+        const buckets = Array.from({ length: nSec }, () => []);
+        const calmVals = [];
+
+        for (const p of tsPoints) {
+            if (!Number.isFinite(p.ws) || !Number.isFinite(p.wh)) continue;
+            if (p.ws < CALM_THRESHOLD) { calmVals.push(p.v); continue; }
+            const k = Math.floor(((p.wh + secDeg / 2) % 360) / secDeg) % nSec;
+            buckets[k].push(p.v);
+        }
+
+        const sectors = buckets.map((arr, k) => {
+            if (!arr.length) return { k, deg: k * secDeg, count: 0, mean: 0, p95: 0 };
+            arr.sort((a, b) => a - b);
+            let sum = 0; for (const x of arr) sum += x;
+            return { k, deg: k * secDeg, count: arr.length, mean: sum / arr.length, p95: percentileSorted(arr, 0.95) };
+        });
+
+        const nonEmpty = sectors.filter(s => s.count > 0);
+        const u = tsUnit ? ` (${tsUnit})` : '';
+        pollRoseTitle.textContent = `Concentration Rose — ${tsSpecies}${u}`;
+
+        if (!nonEmpty.length) {
+            drawPolarGrid(ctx, cx, cy, R, 0, v => String(v));
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('No paired non-calm wind + concentration samples', cx, cy);
+            pollRoseSub.textContent = calmVals.length ? `All ${calmVals.length} samples calm (<${CALM_THRESHOLD} m/s)` : '';
+            pollRoseLegend.innerHTML = '';
+            pollRoseState = null;
+            return;
+        }
+
+        const maxP95 = Math.max(...nonEmpty.map(s => s.p95), 1e-6);
+        const minMean = Math.min(...nonEmpty.map(s => s.mean));
+        let maxMean = Math.max(...nonEmpty.map(s => s.mean));
+        if (tsClipP99) {
+            const allV = tsPoints.map(p => p.v).sort((a, b) => a - b);
+            maxMean = Math.min(maxMean, percentileSorted(allV, 0.99));
+        }
+        const cSpan = Math.max(1e-6, maxMean - minMean);
+
+        drawPolarGrid(ctx, cx, cy, R, maxP95, v => v >= 100 ? v.toFixed(0) : (v >= 10 ? v.toFixed(1) : v.toFixed(2)));
+
+        const halfW = (secDeg * 0.43) * Math.PI / 180;
+        for (const s of nonEmpty) {
+            const centerRad = (s.deg - 90) * Math.PI / 180;
+            const rP95 = Math.min(1, s.p95 / maxP95) * R;
+            const rMean = Math.min(1, s.mean / maxP95) * R;
+
+            // P95 outer cap
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, rP95, centerRad - halfW, centerRad + halfW);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+            ctx.fill();
+            ctx.setLineDash([3, 2]);
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            // Mean colored wedge
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, rMean, centerRad - halfW, centerRad + halfW);
+            ctx.closePath();
+            ctx.fillStyle = colorForRatio((s.mean - minMean) / cSpan);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+        }
+
+        // Synced wind direction pointer when hovering time-series
+        drawWindPointer(ctx, cx, cy, R, activeWindDeg);
+
+        const calmMean = calmVals.length ? calmVals.reduce((a, b) => a + b, 0) / calmVals.length : NaN;
+        pollRoseSub.textContent = calmVals.length
+            ? `Filled = Mean · Dashed = P95 · Calm (<${CALM_THRESHOLD} m/s): ${formatVal(calmMean)} ${tsUnit} (n=${calmVals.length})`
+            : `Filled = Mean · Dashed = P95 · 0 calm samples`;
+
+        const pal = PALETTES[tsPalette] || PALETTES.turbo;
+        pollRoseLegend.innerHTML = `<span>${formatVal(minMean)}</span>
+            <span style="display:inline-block;width:120px;height:10px;border-radius:5px;background:linear-gradient(90deg, ${pal.join(',')});border:1px solid #cbd5e1;"></span>
+            <span>${formatVal(maxMean)} ${escapeHtml(tsUnit)} (sector mean)</span>`;
+
+        pollRoseState = { cx, cy, R, nSec, secDeg, sectors };
+    }
+
+    function drawWindRose() {
+        if (!currentData) return;
+        const { ctx, cx, cy, R } = setupRoseCanvas(windRoseCanvas);
+        const winds = currentData.allWinds;
+        const nSec = roseSectors;
+        const secDeg = 360 / nSec;
+        const total = winds.length;
+        if (!total) return;
+
+        let calmCnt = 0, wsSum = 0;
+        const grid = Array.from({ length: nSec }, () => new Array(WIND_BINS.length).fill(0));
+        for (const w of winds) {
+            wsSum += w.ws;
+            if (w.ws < CALM_THRESHOLD) { calmCnt++; continue; }
+            const k = Math.floor(((w.wh + secDeg / 2) % 360) / secDeg) % nSec;
+            const bIdx = WIND_BINS.findIndex(b => w.ws >= b.lo && w.ws < b.hi);
+            if (bIdx >= 0) grid[k][bIdx]++;
+        }
+
+        const secTotalsPct = grid.map(row => (row.reduce((a, b) => a + b, 0) / total) * 100);
+        const maxPct = Math.max(5, ...secTotalsPct);
+
+        drawPolarGrid(ctx, cx, cy, R, maxPct, v => `${v.toFixed(0)}%`);
+
+        const halfW = (secDeg * 0.43) * Math.PI / 180;
+        for (let k = 0; k < nSec; k++) {
+            const centerRad = (k * secDeg - 90) * Math.PI / 180;
+            let accPct = 0;
+            for (let b = 0; b < WIND_BINS.length; b++) {
+                const pct = (grid[k][b] / total) * 100;
+                if (pct <= 0) continue;
+                const r0 = (accPct / maxPct) * R;
+                const r1 = ((accPct + pct) / maxPct) * R;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r1, centerRad - halfW, centerRad + halfW);
+                ctx.arc(cx, cy, r0, centerRad + halfW, centerRad - halfW, true);
+                ctx.closePath();
+                ctx.fillStyle = WIND_BINS[b].color;
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 0.7;
+                ctx.stroke();
+                accPct += pct;
+            }
+        }
+
+        windRoseTitle.textContent = `Wind Rose (n=${total})`;
+        windRoseSub.textContent = `Mean speed: ${(wsSum / total).toFixed(2)} m/s · Calm (<${CALM_THRESHOLD} m/s): ${(100 * calmCnt / total).toFixed(1)}%`;
+        windRoseLegend.innerHTML = WIND_BINS.map(b =>
+            `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:${b.color};display:inline-block;"></span>${b.label}</span>`
+        ).join('');
+
+        windRoseState = { cx, cy, R, nSec, secDeg, grid, secTotalsPct, total };
+    }
+
+    // Hover tooltips on both roses
+    function bindRoseHover(canvas, tooltipEl, getInfo) {
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const info = getInfo(x, y);
+            if (!info) { tooltipEl.style.display = 'none'; return; }
+            tooltipEl.innerHTML = info;
+            tooltipEl.style.display = 'block';
+            const parentRect = canvas.parentElement.getBoundingClientRect();
+            const px = e.clientX - parentRect.left;
+            const py = e.clientY - parentRect.top;
+            tooltipEl.style.left = `${Math.min(Math.max(8, px + 12), parentRect.width - tooltipEl.offsetWidth - 8)}px`;
+            tooltipEl.style.top = `${Math.max(8, py - 10)}px`;
+        });
+        canvas.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+    }
+
+    bindRoseHover(concWindCanvas, concWindTooltip, (x, y) => {
+        if (!concWindState) return null;
+        const { cx, cy, R, nSec, secDeg, grid, secTotalsPct, secVals, bins, total } = concWindState;
+        const dx = x - cx, dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > R || dist < 6) return null;
+        const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        const k = Math.floor(((deg + secDeg / 2) % 360) / secDeg) % nSec;
+        const vals = secVals[k];
+        if (!vals || !vals.length) return null;
+        const sorted = vals.slice().sort((a, b) => a - b);
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const p95 = percentileSorted(sorted, 0.95);
+        const d = k * secDeg;
+        const u = tsUnit ? ` ${escapeHtml(tsUnit)}` : '';
+        const lines = [
+            `<strong>${compassDir(d)} (${d.toFixed(0)}°)</strong>`,
+            `Frequency: <strong>${secTotalsPct[k].toFixed(1)}%</strong> (n=${vals.length})`,
+            `Mean: <strong>${formatVal(mean)}</strong>${u} · P95: ${formatVal(p95)}${u}`,
+        ];
+        for (let b = bins.length - 1; b >= 0; b--) {
+            if (!grid[k][b]) continue;
+            const pct = (grid[k][b] / total) * 100;
+            lines.push(`<span style="color:${bins[b].color};">■</span> ${escapeHtml(bins[b].label)}: ${pct.toFixed(1)}% (${grid[k][b]})`);
+        }
+        return lines.join('<br>');
+    });
+
+    bindRoseHover(pollRoseCanvas, pollRoseTooltip, (x, y) => {
+        if (!pollRoseState) return null;
+        const { cx, cy, R, nSec, secDeg, sectors } = pollRoseState;
+        const dx = x - cx, dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > R || dist < 6) return null;
+        const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        const k = Math.floor(((deg + secDeg / 2) % 360) / secDeg) % nSec;
+        const s = sectors[k];
+        if (!s || !s.count) return null;
+        const u = tsUnit ? ` ${tsUnit}` : '';
+        return `<strong>${compassDir(s.deg)} (${s.deg.toFixed(0)}°)</strong><br>Mean: <strong>${formatVal(s.mean)}</strong>${escapeHtml(u)}<br>P95: ${formatVal(s.p95)}${escapeHtml(u)}<br>Samples: ${s.count}`;
+    });
+
+    bindRoseHover(windRoseCanvas, windRoseTooltip, (x, y) => {
+        if (!windRoseState) return null;
+        const { cx, cy, R, nSec, secDeg, grid, secTotalsPct } = windRoseState;
+        const dx = x - cx, dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > R || dist < 6) return null;
+        const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
+        const k = Math.floor(((deg + secDeg / 2) % 360) / secDeg) % nSec;
+        const cnt = grid[k].reduce((a, b) => a + b, 0);
+        if (!cnt) return null;
+        const d = k * secDeg;
+        return `<strong>${compassDir(d)} (${d.toFixed(0)}°)</strong><br>Frequency: <strong>${secTotalsPct[k].toFixed(1)}%</strong><br>Samples: ${cnt}`;
+    });
+
+    // =======================================================================
+    // 3. Synced Campaign Map (Leaflet online, Canvas fallback offline)
+    // =======================================================================
+    function renderMap(fitBounds = false) {
+        if (!currentData || !currentData.isMobile || !currentData.hasGps) return;
+        const gpsPts = tsPoints.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+        if (!gpsPts.length) return;
+
+        const vals = gpsPts.map(p => p.v).sort((a, b) => a - b);
+        const vmin = vals[0];
+        const vmax = tsClipP99 && vals.length >= 5 ? percentileSorted(vals, 0.99) : vals[vals.length - 1];
+        const vspan = Math.max(1e-6, vmax - vmin);
+
+        const pal = PALETTES[tsPalette] || PALETTES.turbo;
+        const u = tsUnit ? ` ${tsUnit}` : '';
+        mapLegend.innerHTML = `<span>${formatVal(vmin)}</span>
+            <span style="display:inline-block;width:130px;height:10px;border-radius:5px;background:linear-gradient(90deg, ${pal.join(',')});border:1px solid #cbd5e1;"></span>
+            <span>${formatVal(vmax)}${escapeHtml(u)}${tsClipP99 ? ' (P99)' : ''}</span>`;
+
+        if (typeof L !== 'undefined') {
+            mapDiv.style.display = 'block';
+            mapFallback.style.display = 'none';
+            if (!viewerMap) {
+                const renderer = L.canvas({ padding: 0.5 });
+                viewerMap = L.map(mapDiv, { preferCanvas: true, renderer, zoomControl: true })
+                    .setView([gpsPts[0].lat, gpsPts[0].lon], 14);
+
+                // Public keyless raster tile layers (reliable from file:// with zero API key & zero WebGL/CORS issues)
+                const esriStreets = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: '&copy; Esri',
+                }).addTo(viewerMap);
+                const esriGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 16,
+                    attribution: '&copy; Esri',
+                });
+                const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: '&copy; Esri',
+                });
+                const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 19,
+                    attribution: '&copy; Esri',
+                });
+                const openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 17,
+                    attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
+                });
+
+                L.control.layers({
+                    'Streets (Esri)': esriStreets,
+                    'Light Gray (Esri)': esriGray,
+                    'Topo (Esri)': esriTopo,
+                    'Satellite (Esri)': esriSat,
+                    'OpenTopoMap (OSM)': openTopo,
+                }).addTo(viewerMap);
+                viewerTrackGroup = L.layerGroup().addTo(viewerMap);
+                viewerNotesGroup = L.layerGroup().addTo(viewerMap);
+
+                // Smooth Map -> Plot hover sync (same 28px proximity as server Viewer)
+                viewerMap.on('mousemove', (ev) => {
+                    if (!tsPoints.length) return;
+                    const mousePt = viewerMap.latLngToContainerPoint(ev.latlng);
+                    let bestIdx = -1, bestDist2 = 28 * 28;
+                    for (let i = 0; i < tsPoints.length; i++) {
+                        const p = tsPoints[i];
+                        if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
+                        const pt = viewerMap.latLngToContainerPoint([p.lat, p.lon]);
+                        const dx = pt.x - mousePt.x, dy = pt.y - mousePt.y;
+                        const d2 = dx * dx + dy * dy;
+                        if (d2 < bestDist2) { bestDist2 = d2; bestIdx = i; }
+                    }
+                    if (bestIdx >= 0) {
+                        if (bestIdx !== tsHoverIdx) syncHoverFromIndex(bestIdx);
+                    } else if (tsHoverIdx !== -1) {
+                        clearHover();
+                    }
+                });
+                viewerMap.on('mouseout', () => {
+                    if (tsHoverIdx !== -1) clearHover();
+                });
+            }
+            viewerTrackGroup.clearLayers();
+            viewerNotesGroup.clearLayers();
+            if (viewerSyncMarker) { viewerSyncMarker.remove(); viewerSyncMarker = null; }
+
+            const latlngs = gpsPts.map(p => [p.lat, p.lon]);
+            L.polyline(latlngs, { color: '#94a3b8', weight: 3, opacity: 0.55 }).addTo(viewerTrackGroup);
+
+            // Downsample dots if huge (>2500 pts) for instant Leaflet rendering
+            const step = Math.max(1, Math.floor(gpsPts.length / 2200));
+            const drawn = [];
+            for (let i = 0; i < gpsPts.length; i += step) drawn.push(gpsPts[i]);
+            drawn.sort((a, b) => a.v - b.v); // hotspots on top
+
+            for (const p of drawn) {
+                const col = colorForRatio((p.v - vmin) / vspan);
+                const cm = L.circleMarker([p.lat, p.lon], {
+                    radius: 5,
+                    color: col,
+                    fillColor: col,
+                    fillOpacity: 0.9,
+                    weight: 0,
+                });
+                cm.on('mouseover', () => {
+                    const idx = findNearestIdx(tsPoints, p.t);
+                    if (idx >= 0) syncHoverFromIndex(idx);
+                });
+                cm.addTo(viewerTrackGroup);
+            }
+
+            // Start & End markers
+            L.circleMarker(latlngs[0], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#16a34a', fillOpacity: 1 })
+                .bindTooltip('Start').addTo(viewerTrackGroup);
+            L.circleMarker(latlngs[latlngs.length - 1], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
+                .bindTooltip('End').addTo(viewerTrackGroup);
+
+            // Notes
+            if (tsShowNotes && currentData.notes.length) {
+                for (const n of currentData.notes) {
+                    if (!Number.isFinite(n.lat) || !Number.isFinite(n.lon)) continue;
+                    const txt = n.note ? `<strong>${escapeHtml(n.label)}</strong><br>${escapeHtml(n.note)}` : `<strong>${escapeHtml(n.label)}</strong>`;
+                    L.circleMarker([n.lat, n.lon], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1 })
+                        .bindPopup(txt).bindTooltip(n.label).addTo(viewerNotesGroup);
+                }
+            }
+
+            setTimeout(() => {
+                viewerMap.invalidateSize();
+                if (fitBounds) viewerMap.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28] });
+            }, 30);
+        } else {
+            // Offline canvas fallback
+            mapDiv.style.display = 'none';
+            mapFallback.style.display = 'block';
+            drawFallbackMap(gpsPts, vmin, vspan, null);
+        }
+    }
+
+    function updateMapSyncMarker(hp) {
+        if (!currentData || !currentData.isMobile || !currentData.hasGps) return;
+        if (viewerMap && typeof L !== 'undefined') {
+            if (!hp || !Number.isFinite(hp.lat) || !Number.isFinite(hp.lon)) {
+                if (viewerSyncMarker) { viewerSyncMarker.remove(); viewerSyncMarker = null; }
+                return;
+            }
+            if (!viewerSyncMarker) {
+                viewerSyncMarker = L.circleMarker([hp.lat, hp.lon], {
+                    radius: 9,
+                    color: '#0f172a',
+                    weight: 2.5,
+                    fillColor: '#facc15',
+                    fillOpacity: 1,
+                }).addTo(viewerMap);
+            } else {
+                viewerSyncMarker.setLatLng([hp.lat, hp.lon]);
+            }
+        } else if (fallbackMapBounds) {
+            const gpsPts = tsPoints.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+            drawFallbackMap(gpsPts, fallbackMapBounds.vmin, fallbackMapBounds.vspan, hp);
+        }
+    }
+
+    function drawFallbackMap(gpsPts, vmin, vspan, highlightPt) {
+        const rect = mapFallback.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.round(rect.width || 800));
+        const h = Math.max(300, Math.round(rect.height || 520));
+        if (mapFallback.width !== w * dpr || mapFallback.height !== h * dpr) {
+            mapFallback.width = w * dpr;
+            mapFallback.height = h * dpr;
+        }
+        const ctx = mapFallback.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, w, h);
+
+        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        for (const p of gpsPts) {
+            if (p.lat < minLat) minLat = p.lat; if (p.lat > maxLat) maxLat = p.lat;
+            if (p.lon < minLon) minLon = p.lon; if (p.lon > maxLon) maxLon = p.lon;
+        }
+        const cosLat = Math.max(0.1, Math.cos(((minLat + maxLat) / 2) * Math.PI / 180));
+        const pad = 44;
+        const dLon = Math.max(1e-6, (maxLon - minLon) * cosLat);
+        const dLat = Math.max(1e-6, maxLat - minLat);
+        const scale = Math.min((w - 2 * pad) / dLon, (h - 2 * pad) / dLat);
+        const offX = (w - dLon * scale) / 2;
+        const offY = (h - dLat * scale) / 2;
+        const pxOf = (lon) => offX + (lon - minLon) * cosLat * scale;
+        const pyOf = (lat) => h - offY - (lat - minLat) * scale;
+        fallbackMapBounds = { vmin, vspan, pxOf, pyOf };
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        gpsPts.forEach((p, i) => {
+            if (i === 0) ctx.moveTo(pxOf(p.lon), pyOf(p.lat));
+            else ctx.lineTo(pxOf(p.lon), pyOf(p.lat));
+        });
+        ctx.stroke();
+
+        const sorted = gpsPts.slice().sort((a, b) => a.v - b.v);
+        for (const p of sorted) {
+            ctx.beginPath();
+            ctx.arc(pxOf(p.lon), pyOf(p.lat), 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = colorForRatio((p.v - vmin) / vspan);
+            ctx.fill();
+        }
+        if (highlightPt && Number.isFinite(highlightPt.lat) && Number.isFinite(highlightPt.lon)) {
+            ctx.beginPath();
+            ctx.arc(pxOf(highlightPt.lon), pyOf(highlightPt.lat), 8.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#facc15';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+        }
+    }
+
+    // Fullscreen toggle for Plot & Map cards
+    let fullscreenCard = null;
+    function setFullscreenCard(card) {
+        const next = (fullscreenCard === card) ? null : card;
+        if (fullscreenCard) fullscreenCard.classList.remove('is-fullscreen');
+        fullscreenCard = next;
+        if (fullscreenCard) fullscreenCard.classList.add('is-fullscreen');
+        document.body.style.overflow = fullscreenCard ? 'hidden' : '';
+
+        const isPlotFs = fullscreenCard === tsCard;
+        const isMapFs = fullscreenCard === mapCard;
+        tsFullscreenBtn.textContent = isPlotFs ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+        tsFullscreenBtn.classList.toggle('btn-primary', isPlotFs);
+        tsFullscreenBtn.classList.toggle('btn-ghost', !isPlotFs);
+        mapFullscreenBtn.textContent = isMapFs ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+        mapFullscreenBtn.classList.toggle('btn-primary', isMapFs);
+        mapFullscreenBtn.classList.toggle('btn-ghost', !isMapFs);
+
+        requestAnimationFrame(() => {
+            if (currentData) drawTimeseries();
+            if (viewerMap) {
+                viewerMap.invalidateSize();
+            } else if (currentData?.isMobile && currentData?.hasGps) {
+                renderMap(false);
+            }
+        });
+    }
+    tsFullscreenBtn.addEventListener('click', () => setFullscreenCard(tsCard));
+    mapFullscreenBtn.addEventListener('click', () => setFullscreenCard(mapCard));
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && fullscreenCard) setFullscreenCard(null);
+    });
+
+    // Responsive redraw
+    window.addEventListener('resize', () => {
+        if (!currentData) return;
+        drawTimeseries();
+        if (currentData.allWinds.length) drawRoses();
+        if (viewerMap) viewerMap.invalidateSize();
+    });
+})();
+</script>
+</body>
+</html>

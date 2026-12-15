@@ -16,7 +16,8 @@ The root directory is a git repository (branch `main`) with two git submodules (
   - `SUMMARY.md`: Running summary of implemented features, fixes, and current system state.
   - `TODO.md`: Prioritized backlog with completion status and effort estimates.
   - `bugs.md`: Code review findings and fix status across all components.
-- **Root scripts**:
+- **Root scripts & tools**:
+  - `csv_viewer.html`: Standalone local browser viewer for exported EnvBike CSVs (collapsible all-species stats, interactive time-series with advanced plot options & fullscreen mode, synced Leaflet concentration map, and Wind/Concentration roses).
   - `mock_gps.py`: Standalone mock GPS publisher using saved GPX/XML routes.
   - `install.sh`: Idempotent setup script for new PCs/Raspberry Pis (system packages, submodules, both Python venvs, `/etc/sudoers.d/envbike`, directories, and Webpack frontend build).
 
@@ -38,7 +39,7 @@ The root directory is a git repository (branch `main`) with two git submodules (
    - Map UI (`templates/index.html`, `static/src/`) uses Leaflet (`leaflet`, `leaflet-rotatedmarker`) and `maplibre-gl` (`4.7.1`) + `@maplibre/maplibre-gl-leaflet` to render online `OSM` tiles, optional PNG caches (`Local`/`LocalG`), and offline `.mbtiles` vector/raster maps (`MBTiles`/`MBTilesG` served from `static/maps/` via `/tiles/mbtiles/...`), plus cursor-paginated `/measurement/gas` (`X-Has-More`, `X-Next-Start`), `/api/measurement/at` all-species popups, and hotspot/cooldown/merge-radius alerts.
    - Supported species, ranges, units, and track color palettes (`default`, `plasma`, `turbo`) live in `mda-server/static/src/index.ts`, `gas-measurement-plotter.ts`, and `templates/index.html`.
 4. **Data Export**:
-   - `/campaign/<id>/download` streams CSV and JSON exports via `stream_with_context` + `.yield_per(500)`, matching gas/PM measurements to the nearest GPS fix and wind reading within 15 seconds (with `fixed_lat`/`fixed_lon` fallback for static campaigns).
+   - `/campaign/<id>/download` streams CSV and JSON exports via `stream_with_context` + `.yield_per(500)`, matching gas/PM measurements to the nearest GPS fix and wind reading within 15 seconds for mobile campaigns, and using `fixed_lat`/`fixed_lon` (ignoring raw GPS fixes) for static campaigns.
 
 ## Common Commands
 
